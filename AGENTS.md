@@ -169,3 +169,7 @@ Khi kết thúc task, ghi Actual hours, Done day và evidence tại Task Board n
 - Không tự Approve/merge thay con người, giả mạo tác giả, tạo chứng cứ hoặc đóng Issue chưa đủ tiêu chí. Nếu yêu cầu hiện tại mâu thuẫn với quy ước này, nêu mâu thuẫn và xin quyết định rõ từ nhóm; không bỏ qua ràng buộc bảo mật, dữ liệu và tính trung thực.
 
 Phụ trách duy trì file: PO và SM cùng review khi thay đổi backlog, kiến trúc, quy trình hoặc công nghệ. Quy tắc này không xác nhận rằng bất kỳ US nào đã hoàn thành; luôn kiểm tra evidence hiện tại.
+
+## 13. Agent Skills chuyên môn
+
+Bộ Skill dùng chung đặt trong [`.agents/skills/`](.agents/skills/README.md). Chọn frontend-design cho UI, aspnet-core cho MVC/Identity, entity-framework-core cho dữ liệu, csharp-xunit cho test. Đọc reference liên quan trong từng Skill; nếu có ví dụ upstream mâu thuẫn với .NET 10/MVC/SQLite hoặc quy tắc an toàn và DoD SmartPocket, giữ AGENTS.md và AC đã thống nhất; không đổi stack hay lách kiểm thử.
