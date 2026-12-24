@@ -1,0 +1,169 @@
+name: SmartPocket CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+    tags: ['v*']
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smartpocket-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: CI - Restore, Build, Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      web_project: ${{ steps.projects.outputs.web_project }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Locate application and test projects
+        id: projects
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import xml.etree.ElementTree as ET
+
+          def local(tag):
+              return tag.rsplit('}', 1)[-1]
+
+          projects = sorted(p for p in pathlib.Path('.').rglob('*.csproj')
+                            if not any(part in {'.git', 'bin', 'obj'} for part in p.parts))
+          if not projects:
+              raise SystemExit('::error::No .csproj found. Add the SmartPocket ASP.NET Core MVC application and test project first.')
+
+          web, tests = [], []
+          for p in projects:
+              root = ET.parse(p).getroot()
+              if 'Microsoft.NET.Sdk.Web' in root.get('Sdk', ''):
+                  web.append(p)
+              if any((local(el.tag) == 'PackageReference' and el.get('Include', '').lower() == 'microsoft.net.test.sdk')
+                     or (local(el.tag) == 'IsTestProject' and (el.text or '').strip().lower() == 'true')
+                     for el in root.iter()):
+                  tests.append(p)
+
+          if len(web) != 1:
+              raise SystemExit('::error::Expected exactly one ASP.NET Core Web SDK project.')
+          if not tests:
+              raise SystemExit('::error::No test project found. Add an xUnit, NUnit or MSTest project using Microsoft.NET.Test.Sdk.')
+
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write(f'web_project={web[0].as_posix()}\n')
+          pathlib.Path('/tmp/smartpocket-projects.txt').write_text(
+              '\n'.join(p.as_posix() for p in [web[0], *tests]) + '\n', encoding='utf-8')
+          pathlib.Path('/tmp/smartpocket-tests.txt').write_text(
+              '\n'.join(p.as_posix() for p in tests) + '\n', encoding='utf-8')
+          print(f'Application: {web[0]}')
+          print(f'Test projects: {len(tests)}')
+          PY
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+            10.0.x
+
+      - name: Restore dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r project; do
+            dotnet restore "$project"
+          done < /tmp/smartpocket-projects.txt
+
+      - name: Build in Release configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r project; do
+            dotnet build "$project" --configuration Release --no-restore
+          done < /tmp/smartpocket-projects.txt
+
+      - name: Run automated tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/smartpocket-test-results"
+          index=0
+          while IFS= read -r project; do
+            index=$((index + 1))
+            dotnet test "$project" --configuration Release --no-build --no-restore \
+              --logger "trx;LogFileName=test-$index.trx" \
+              --results-directory "$RUNNER_TEMP/smartpocket-test-results"
+          done < /tmp/smartpocket-tests.txt
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import xml.etree.ElementTree as ET
+          reports = list((pathlib.Path(os.environ['RUNNER_TEMP']) / 'smartpocket-test-results').glob('*.trx'))
+          executed = sum(int(e.get('executed', '0')) for p in reports for e in ET.parse(p).getroot().iter()
+                         if e.tag.rsplit('}', 1)[-1] == 'Counters')
+          if not reports or executed == 0:
+              raise SystemExit('::error::No automated tests executed; CI cannot pass without test evidence.')
+          print(f'Executed tests: {executed}')
+          PY
+
+      - name: Upload test evidence (TRX)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smartpocket-test-results-${{ github.run_number }}
+          path: ${{ runner.temp }}/smartpocket-test-results/*.trx
+          if-no-files-found: ignore
+          retention-days: 14
+
+  delivery:
+    name: CD - Package release artifact
+    needs: ci
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout validated commit
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+            10.0.x
+
+      - name: Publish application
+        shell: bash
+        env:
+          WEB_PROJECT: ${{ needs.ci.outputs.web_project }}
+        run: |
+          set -euo pipefail
+          dotnet publish "$WEB_PROJECT" --configuration Release --output "$RUNNER_TEMP/smartpocket-publish"
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: smartpocket-release-${{ github.run_number }}
+          path: ${{ runner.temp }}/smartpocket-publish/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Delivery summary
+        run: |
+          echo '## SmartPocket release package' >> "$GITHUB_STEP_SUMMARY"
+          echo 'CI passed; the application publish package is available in the Artifacts section. No server deployment is configured yet.' >> "$GITHUB_STEP_SUMMARY"
