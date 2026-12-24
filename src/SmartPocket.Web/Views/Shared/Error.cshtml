@@ -1,0 +1,12 @@
+@model ErrorViewModel
+@{ ViewData["Title"] = "Lỗi"; }
+<section class="welcome">
+    <h1>Không thể xử lý yêu cầu</h1>
+    <p>Vui lòng thử lại sau.</p>
+    @if (Model.ShowRequestId)
+    {
+        <p>Mã yêu cầu: <code>@Model.RequestId</code></p>
+    }
+    <a class="status-link" asp-controller="Home" asp-action="Index">Về trang chủ</a>
+</section>
+

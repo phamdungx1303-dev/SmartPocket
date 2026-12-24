@@ -1,0 +1,25 @@
+@model HomeViewModel
+@{ ViewData["Title"] = "Trang chủ"; }
+
+<section class="welcome">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+            <p class="kicker">TÀI CHÍNH SINH VIÊN</p>
+            <h1>Quản lý tiền của bạn<br />với @Model.ProductName.</h1>
+            <p class="intro">@Model.Description. Giao diện nền tảng đã sẵn sàng cho việc phát triển các chức năng trong Sprint 1.</p>
+            <a class="status-link" href="/health">Kiểm tra trạng thái ứng dụng</a>
+        </div>
+        <div class="col-lg-5">
+            <div class="panel">
+                <h2>Phạm vi Sprint 1</h2>
+                <ul class="feature-list">
+                    <li><strong>Danh mục</strong><span>US05</span></li>
+                    <li><strong>Ghi khoản chi</strong><span>US01</span></li>
+                    <li><strong>Ghi khoản thu</strong><span>US02</span></li>
+                </ul>
+                <p class="note">Các chức năng nghiệp vụ chưa được triển khai.</p>
+            </div>
+        </div>
+    </div>
+</section>
+

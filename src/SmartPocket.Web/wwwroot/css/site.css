@@ -1,0 +1,21 @@
+:root { color-scheme: light; --ink: #19332b; --green: #166c53; --paper: #f2f6f2; --border: #dce6df; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--paper); color: var(--ink); line-height: 1.6; }
+.site-header { border-bottom: 1px solid var(--border); background: #fff; }
+.header-inner { display: flex; align-items: center; justify-content: space-between; min-height: 72px; gap: 16px; }
+.brand { font-size: 1.35rem; font-weight: 800; text-decoration: none; color: var(--ink); letter-spacing: -.05em; }
+.brand span { color: var(--green); }
+.nav-link { color: var(--green); text-decoration: none; font-weight: 600; }
+.welcome { padding: clamp(48px, 10vw, 128px) 0; }
+.kicker { color: var(--green); font-size: .8rem; font-weight: 700; letter-spacing: .12em; }
+h1 { font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1.14; letter-spacing: -.055em; margin: 0 0 22px; }
+.intro { font-size: 1.04rem; color: #4c6259; max-width: 540px; }
+.status-link { display: inline-block; margin-top: 12px; padding: 12px 18px; border-radius: 8px; color: white; background: var(--green); font-weight: 700; text-decoration: none; }
+.panel { background: #fff; padding: clamp(24px, 4vw, 42px); border: 1px solid var(--border); border-radius: 18px; }
+.panel h2 { font-size: 1.25rem; margin: 0 0 16px; }
+.feature-list { list-style: none; padding: 0; margin: 0; }
+.feature-list li { display: flex; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.feature-list span, .note { color: #566a61; font-size: .87rem; }
+.site-footer { padding: 22px 0; border-top: 1px solid var(--border); color: #566a61; font-size: .85rem; }
+:focus-visible { outline: 3px solid #b38b39; outline-offset: 3px; }
+
