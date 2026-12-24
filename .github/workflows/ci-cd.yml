@@ -118,12 +118,57 @@ jobs:
           print(f'Executed tests: {executed}')
           PY
 
+      - name: Validate publish and smoke test application
+        shell: bash
+        env:
+          WEB_PROJECT: ${{ steps.projects.outputs.web_project }}
+        run: |
+          set -euo pipefail
+          publish_dir="$RUNNER_TEMP/smartpocket-ci-publish"
+          evidence_dir="$RUNNER_TEMP/smartpocket-test-results"
+          mkdir -p "$publish_dir" "$evidence_dir"
+          dotnet publish "$WEB_PROJECT" --configuration Release --output "$publish_dir"
+          app_name="$(basename "$WEB_PROJECT" .csproj)"
+          test -f "$publish_dir/$app_name.dll"
+          (
+            cd "$publish_dir"
+            ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://127.0.0.1:5087 dotnet "$app_name.dll"
+          ) > "$evidence_dir/smoke.log" 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true; wait "$app_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:5087/health > "$evidence_dir/health.json"; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat "$evidence_dir/smoke.log"
+            echo "::error::Published application failed to start or respond to /health."
+            exit 1
+          fi
+          curl --fail --silent --show-error http://127.0.0.1:5087/ > "$evidence_dir/home.html"
+          grep -q 'SmartPocket' "$evidence_dir/home.html"
+          curl --fail --silent --show-error http://127.0.0.1:5087/lib/bootstrap/dist/css/bootstrap-grid.min.css > /dev/null
+          python3 - <<'PY'
+          import json, os, pathlib
+          response = json.loads((pathlib.Path(os.environ["RUNNER_TEMP"]) / "smartpocket-test-results" / "health.json").read_text())
+          assert response == {"application": "SmartPocket", "status": "ok"}, response
+          print("Publish + HTTP smoke passed: home, health and Bootstrap CSS.")
+          PY
+
       - name: Upload test evidence (TRX)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: smartpocket-test-results-${{ github.run_number }}
-          path: ${{ runner.temp }}/smartpocket-test-results/*.trx
+          path: |
+            ${{ runner.temp }}/smartpocket-test-results/*.trx
+            ${{ runner.temp }}/smartpocket-test-results/smoke.log
+            ${{ runner.temp }}/smartpocket-test-results/health.json
+            ${{ runner.temp }}/smartpocket-test-results/home.html
           if-no-files-found: ignore
           retention-days: 14
 
