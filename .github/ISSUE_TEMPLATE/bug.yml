@@ -1,0 +1,27 @@
+name: Bug Report
+description: Báo lỗi có thể tái hiện
+title: "[BUG] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Môi trường và bước tái hiện
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Kết quả mong đợi và thực tế
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Minh chứng đã loại bỏ dữ liệu cá nhân và secret
+  - type: textarea
+    id: regression
+    attributes:
+      label: Kiểm thử hồi quy và mức độ nghiêm trọng
+    validations:
+      required: true
