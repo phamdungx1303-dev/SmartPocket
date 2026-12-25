@@ -189,12 +189,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:5080/health | python3 -c 'import json,sys; assert json.load(sys.stdin) == {"application":"SmartPocket","status":"ok"}'
-          curl --fail --silent --show-error http://127.0.0.1:5080/ | grep -q SmartPocket
+          wait_for_health() {
+            for attempt in $(seq 1 45); do
+              if curl --fail --silent --max-time 2 http://127.0.0.1:5080/health > "$RUNNER_TEMP/docker-health.json"; then
+                python3 -c 'import json,sys; assert json.load(sys.stdin) == {"application":"SmartPocket","status":"ok"}' < "$RUNNER_TEMP/docker-health.json"
+                return 0
+              fi
+              sleep 1
+            done
+            echo "::error::Container health endpoint did not become ready."
+            docker compose ps -a
+            return 1
+          }
+          wait_for_health
+          curl --fail --silent --show-error http://127.0.0.1:5080/ > "$RUNNER_TEMP/docker-home.html"
+          grep -q SmartPocket "$RUNNER_TEMP/docker-home.html"
           test "$(docker compose exec -T web id -u)" != "0"
           docker compose exec -T web sh -c 'printf smoke > /data/.ci-smoke'
           docker compose up -d --force-recreate
-          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:5080/health > /dev/null
+          wait_for_health
           test "$(docker compose exec -T web cat /data/.ci-smoke)" = smoke
       - name: Container logs
         if: always()
