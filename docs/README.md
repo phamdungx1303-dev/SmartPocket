@@ -1,0 +1,14 @@
+# SmartPocket — Mục lục tài liệu
+
+Thiết kế baseline từ Project Plan v2; không phải kết quả nghiệm thu. Đọc [AGENTS.md](../AGENTS.md) trước.
+
+| Nội dung | Tài liệu |
+| --- | --- |
+| 14 User Stories, AC, 30 case test | [Specs](specs/README.md) |
+| Kiến trúc và bảo mật | [System architecture](architecture/system.md) |
+| Dữ liệu | [ERD](data/erd.md), [Data dictionary](data/dictionary.md) |
+| UI | [Design System](ux/design-system.md), [Preview](../design-system/smartpocket/preview.html) |
+| Scrum và Git | [Process & DoD](process/scrum.md) |
+| CI/CD | [CI/CD](ci-cd.md) |
+
+Mỗi thay đổi schema, contract, UI hoặc quy tắc nghiệp vụ phải cập nhật tài liệu liên quan trong cùng PR. PO/SM duyệt các đề xuất còn mở; không tự tạo thêm Story Points.
