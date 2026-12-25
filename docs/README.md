@@ -5,6 +5,7 @@ Thiết kế baseline từ Project Plan v2; không phải kết quả nghiệm t
 | Nội dung | Tài liệu |
 | --- | --- |
 | 14 User Stories, AC, 30 case test | [Specs](specs/README.md) |
+| Xác thực và bảo vệ phiên đăng nhập | [S1-03 / T003](specs/S1-03-authentication.md) |
 | Kiến trúc và bảo mật | [System architecture](architecture/system.md) |
 | Dữ liệu | [ERD](data/erd.md), [Data dictionary](data/dictionary.md) |
 | UI | [Design System](ux/design-system.md), [Preview](../design-system/smartpocket/preview.html) |
