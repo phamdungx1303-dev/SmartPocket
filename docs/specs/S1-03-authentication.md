@@ -28,3 +28,7 @@ Dùng `ApplicationUser` với khóa chuỗi theo [ERD](../data/erd.md). Dùng Id
 Áp dụng kiểm tra antiforgery cho các phương thức thay đổi trạng thái, dùng Razor Form Tag Helper để phát token. Giao diện tiếng Việt, hỗ trợ bàn phím, hiển thị lỗi rõ ràng và kiểm tra ở 375px.
 
 Ngoài phạm vi gồm OTP, xác minh email, OAuth và quyền trên từng danh mục hoặc giao dịch.
+
+## Kiểm thử
+
+Chạy [hướng dẫn kiểm thử hai tài khoản](../runbooks/S1-03-authentication.md) sau khi triển khai.
