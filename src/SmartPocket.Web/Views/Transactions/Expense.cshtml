@@ -1,17 +1,56 @@
-@model Transaction
+@model ExpenseReceiptViewModel
 @using System.Globalization
-@{ ViewData["Title"] = "Khoản chi đã lưu"; }
+@{
+    ViewData["Title"] = "Khoản chi đã lưu";
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
+    var entry = Model.Transaction;
+}
 
 <section class="expense-panel">
     <h1>Đã lưu khoản chi</h1>
-    <p class="expense-total">@Model.Amount.ToString("#,##0.############################", CultureInfo.GetCultureInfo("vi-VN")) ₫</p>
+    <p class="expense-total">@entry.Amount.ToString("#,##0.############################", culture) ₫</p>
     <dl>
-        <div><dt>Danh mục</dt><dd>@Model.Category.Name</dd></div>
-        <div><dt>Ngày giao dịch</dt><dd>@Model.OccurredOn.ToString("dd/MM/yyyy")</dd></div>
-        @if (!string.IsNullOrWhiteSpace(Model.Note))
+        <div><dt>Danh mục</dt><dd>@entry.Category.Name</dd></div>
+        <div><dt>Ngày giao dịch</dt><dd>@entry.OccurredOn.ToString("dd/MM/yyyy")</dd></div>
+        @if (!string.IsNullOrWhiteSpace(entry.Note))
         {
-            <div><dt>Ghi chú</dt><dd class="expense-note">@Model.Note</dd></div>
+            <div><dt>Ghi chú</dt><dd class="expense-note">@entry.Note</dd></div>
         }
     </dl>
+
+    @if (Model.BudgetAlert is { } alert)
+    {
+        var isExceededAlert = alert.Level == BudgetAlertLevel.Exceeded;
+        var monthLabel = $"{alert.Month:D2}/{alert.Year:D4}";
+        var percentText = alert.UtilizationPercent?.ToString("0.##", culture)
+            ?? VndAmountParser.FormatLargePercentage(alert.SpentAmount, alert.LimitAmount);
+        var badge = !isExceededAlert
+            ? "Cảnh báo gần ngưỡng"
+            : alert.IsOverLimit
+                ? "Cảnh báo vượt hạn mức"
+                : "Cảnh báo đạt hạn mức";
+        var spentText = alert.SpentAmount.ToString("#,##0.############################", culture);
+        var limitText = alert.LimitAmount.ToString("#,##0.############################", culture);
+        var overText = alert.OverAmount.ToString("#,##0.############################", culture);
+        <div class="expense-budget-alert @(isExceededAlert ? "expense-budget-alert-exceeded" : "expense-budget-alert-near")" role="alert">
+            <strong>@badge</strong>
+            <p>
+                @if (!isExceededAlert)
+                {
+                    <text>@alert.CategoryName đã chi @spentText ₫ / @limitText ₫ (@percentText%) trong tháng @monthLabel.</text>
+                }
+                else if (alert.IsOverLimit)
+                {
+                    <text>@alert.CategoryName đã chi @spentText ₫ / @limitText ₫ (@percentText%), vượt @overText ₫ trong tháng @monthLabel.</text>
+                }
+                else
+                {
+                    <text>@alert.CategoryName đã chi @spentText ₫ / @limitText ₫ (100%), đạt hạn mức tháng @monthLabel.</text>
+                }
+            </p>
+            <a class="nav-link" asp-controller="Budgets" asp-action="Index" asp-route-year="@alert.Year" asp-route-month="@alert.Month">Xem ngân sách tháng @monthLabel</a>
+        </div>
+    }
+
     <a class="status-link" asp-action="CreateExpense">Ghi khoản chi mới</a>
 </section>

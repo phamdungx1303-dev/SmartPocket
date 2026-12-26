@@ -39,6 +39,10 @@ public sealed class TransactionViewModel : IValidatableObject
     }
 }
 
+public sealed record ExpenseReceiptViewModel(
+    Transaction Transaction,
+    BudgetAlertItemDto? BudgetAlert);
+
 public sealed record IncomeReceiptViewModel(
     Transaction Transaction,
     MonthlyTotalsDto MonthlyTotals);

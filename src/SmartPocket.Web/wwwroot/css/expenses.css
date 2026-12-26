@@ -96,6 +96,28 @@
 .transaction-actions .status-link { margin: 0; flex: 1; }
 .transaction-actions .delete-confirm { background: #b42337; }
 .transaction-actions .delete-confirm:hover { background: #8c1728; }
+.expense-budget-alert {
+    margin-top: 20px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+.expense-budget-alert strong { display: block; margin-bottom: 4px; }
+.expense-budget-alert p { margin: 0 0 8px; font-size: .94rem; }
+.expense-budget-alert .nav-link { font-size: .92rem; }
+.expense-budget-alert .nav-link:hover { text-decoration: underline; }
+.expense-budget-alert-near {
+    background: #fff7e6;
+    border-color: #e6c27a;
+    color: #7c4700;
+}
+.expense-budget-alert-exceeded {
+    background: #fdf0f2;
+    border-color: #e6b4bd;
+    color: #b42337;
+}
 
 @media (max-width: 550px) {
     .expense-fields { grid-template-columns: 1fr; gap: 0; }
