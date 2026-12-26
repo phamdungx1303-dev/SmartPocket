@@ -1,0 +1,42 @@
+@model Category
+@{
+    ViewData["Title"] = $"Danh mục: {Model.Name}";
+    var typeLabel = Model.Type == TransactionType.Expense ? "Chi tiêu" : "Thu nhập";
+    var typeClass = Model.Type == TransactionType.Expense ? "categories-type-expense" : "categories-type-income";
+}
+
+<section class="categories-page">
+    <article class="categories-card categories-details-card">
+        <div class="categories-details-head">
+            <span class="categories-badge categories-badge-lg" style="background-color: @Model.Color;" aria-hidden="true">
+                <svg class="categories-svg categories-svg-lg" viewBox="0 0 16 16" fill="currentColor">
+                    @Html.Raw(CategoryPresets.GetIconSvgPath(Model.Icon))
+                </svg>
+            </span>
+            <div>
+                <h1>@Model.Name</h1>
+                <span class="categories-type-pill @typeClass">@typeLabel</span>
+            </div>
+        </div>
+
+        <dl class="categories-dl">
+            <div>
+                <dt>Loại giao dịch</dt>
+                <dd>@typeLabel</dd>
+            </div>
+            <div>
+                <dt>Biểu tượng</dt>
+                <dd>@CategoryPresets.GetIconLabel(Model.Icon) (<code>@Model.Icon</code>)</dd>
+            </div>
+            <div>
+                <dt>Màu sắc</dt>
+                <dd>
+                    <span class="categories-color-swatch" style="background-color: @Model.Color;" aria-hidden="true"></span>
+                    @CategoryPresets.GetColorLabel(Model.Color) (<code>@Model.Color</code>)
+                </dd>
+            </div>
+        </dl>
+
+        <a class="categories-submit categories-back-link" asp-action="Index">Quay lại danh mục</a>
+    </article>
+</section>

@@ -16,6 +16,7 @@
                 <a class="nav-link" asp-controller="Home" asp-action="Index">Trang chủ</a>
                 @if (User.Identity?.IsAuthenticated == true)
                 {
+                    <a class="nav-link" asp-controller="Categories" asp-action="Index">Danh mục</a>
                     <a class="nav-link" asp-controller="Account" asp-action="Profile">Tài khoản</a>
                     <form asp-controller="Account" asp-action="Logout" method="post">
                         <button class="nav-link" type="submit">Đăng xuất</button>
