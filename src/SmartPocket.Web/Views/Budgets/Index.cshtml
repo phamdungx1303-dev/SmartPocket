@@ -71,6 +71,49 @@
         <div class="budgets-alert budgets-alert-error" role="alert">@Model.PeriodError</div>
     }
 
+    @if (Model.Alerts.Count > 0)
+    {
+        <section class="budget-alerts" aria-label="Cảnh báo ngân sách tháng @Model.MonthLabel" role="region">
+            <div class="budget-alerts-header">
+                <h2>Cảnh báo ngân sách tháng @Model.MonthLabel</h2>
+                <span class="budget-alerts-count">@Model.Alerts.Count danh mục cần chú ý</span>
+            </div>
+            <ul class="budget-alert-list">
+                @foreach (var alert in Model.Alerts)
+                {
+                    var isExceededAlert = alert.Level == BudgetAlertLevel.Exceeded;
+                    var alertPercentText = alert.UtilizationPercent?.ToString("0.##", culture)
+                        ?? VndAmountParser.FormatLargePercentage(alert.SpentAmount, alert.LimitAmount);
+                    var alertBadge = !isExceededAlert
+                        ? "Cảnh báo gần ngưỡng"
+                        : alert.IsOverLimit
+                            ? "Cảnh báo vượt hạn mức"
+                            : "Cảnh báo đạt hạn mức";
+                    var spentText = alert.SpentAmount.ToString("#,##0.############################", culture);
+                    var limitText = alert.LimitAmount.ToString("#,##0.############################", culture);
+                    var overText = alert.OverAmount.ToString("#,##0.############################", culture);
+                    <li class="budget-alert-item @(isExceededAlert ? "budget-alert-exceeded" : "budget-alert-near")" role="alert">
+                        <span class="budget-alert-badge">@alertBadge</span>
+                        <p class="budget-alert-message">
+                            @if (!isExceededAlert)
+                            {
+                                <text><strong>@alert.CategoryName</strong>: Đã chi @spentText ₫ / @limitText ₫ (@alertPercentText%). Gần đạt hạn mức tháng @Model.MonthLabel.</text>
+                            }
+                            else if (alert.IsOverLimit)
+                            {
+                                <text><strong>@alert.CategoryName</strong>: Đã chi @spentText ₫ / @limitText ₫ (@alertPercentText%). Vượt hạn mức @overText ₫ trong tháng @Model.MonthLabel.</text>
+                            }
+                            else
+                            {
+                                <text><strong>@alert.CategoryName</strong>: Đã chi @spentText ₫ / @limitText ₫ (100%). Đã đạt 100% hạn mức tháng @Model.MonthLabel.</text>
+                            }
+                        </p>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
     <div class="budgets-grid">
         <article class="budgets-card">
             <h2>@(Model.IsEditing ? "Cập nhật hạn mức chi" : "Thiết lập hạn mức chi")</h2>
@@ -182,7 +225,12 @@
                 <ul class="budgets-list" aria-label="Tiến độ chi tháng @Model.MonthLabel">
                     @foreach (var budget in Model.Progress)
                     {
-                        <li class="budgets-item @(budget.IsExceeded ? "budget-exceeded" : "")">
+                        var rowClass = budget.AlertLevel == BudgetAlertLevel.Exceeded
+                            ? "budget-exceeded"
+                            : budget.AlertLevel == BudgetAlertLevel.Near
+                                ? "budget-near"
+                                : string.Empty;
+                        <li class="budgets-item @rowClass">
                             <div class="budgets-item-header">
                                 <div class="budgets-item-main">
                                     <span class="categories-badge" style="background-color: @budget.CategoryColor;" aria-hidden="true">
@@ -198,6 +246,18 @@
                                    asp-route-month="@Model.Month"
                                    asp-route-editCategoryId="@budget.CategoryId">@(budget.HasBudget ? "Sửa" : "Đặt hạn mức")</a>
                             </div>
+                            @if (budget.HasBudget && budget.AlertLevel != BudgetAlertLevel.None)
+                            {
+                                var inlineAlertText = budget.AlertLevel == BudgetAlertLevel.Near
+                                    ? "Cảnh báo: Gần đạt hạn mức"
+                                    : budget.IsExceeded
+                                        ? "Cảnh báo: Vượt hạn mức"
+                                        : "Cảnh báo: Đạt hạn mức";
+                                var inlineAlertClass = budget.AlertLevel == BudgetAlertLevel.Exceeded
+                                    ? "budget-alert-exceeded"
+                                    : "budget-alert-near";
+                                <span class="budget-alert-badge @inlineAlertClass" role="status">@inlineAlertText</span>
+                            }
                             <div class="budget-amounts">
                                 <span>Đã chi <strong>@budget.SpentAmount.ToString("#,##0.############################", culture) ₫</strong></span>
                                 @if (budget.HasBudget)
@@ -210,7 +270,7 @@
                                 var percent = budget.UtilizationPercent;
                                 var label = percent?.ToString("0.##", culture)
                                     ?? VndAmountParser.FormatLargePercentage(budget.SpentAmount, budget.LimitAmount!.Value);
-                                var barValue = budget.IsExceeded ? 100m : percent!.Value;
+                                var barValue = budget.AlertLevel == BudgetAlertLevel.Exceeded ? 100m : percent!.Value;
                                 <progress max="100" value="@barValue.ToString(CultureInfo.InvariantCulture)"
                                           aria-label="Tiến độ chi cho @budget.CategoryName"></progress>
                                 <div class="budget-status">

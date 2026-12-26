@@ -68,6 +68,22 @@ public sealed class BudgetsIndexViewModel
     public string FormattedTotalLimitAmount =>
         VndAmountParser.FormatExactSum(Progress.Select(item => item.LimitAmount ?? 0m));
 
+    public IReadOnlyList<BudgetAlertItemDto> Alerts => Progress
+        .Where(item => item.HasBudget && item.AlertLevel != BudgetAlertLevel.None)
+        .OrderByDescending(item => item.AlertLevel)
+        .ThenBy(item => item.CategoryName)
+        .ThenBy(item => item.CategoryId)
+        .Select(item => new BudgetAlertItemDto(
+            item.CategoryId,
+            item.CategoryName,
+            Year,
+            Month,
+            item.LimitAmount!.Value,
+            item.SpentAmount,
+            item.UtilizationPercent,
+            item.AlertLevel))
+        .ToList();
+
     public bool HasPreviousMonth => !(Year == 1 && Month == 1);
     public bool HasNextMonth => !(Year == 9999 && Month == 12);
 
