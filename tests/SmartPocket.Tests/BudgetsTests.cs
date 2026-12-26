@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using SmartPocket.Web.Data;
 using SmartPocket.Web.Models;
+using SmartPocket.Web.Services;
 
 namespace SmartPocket.Tests;
 
@@ -35,6 +36,106 @@ public class BudgetsTests : AuthenticatedWebTests
         Assert.Contains("Chưa đặt hạn mức", html);
         Assert.DoesNotContain("<progress", html);
     }
+
+    [Fact]
+    public async Task Progress_UpdatesAfterExpensesAndIgnoresIncomeAndOtherUsers()
+    {
+        using var a = CreateClient();
+        using var b = CreateClient();
+        var userA = await RegisterAndSignInAsync(a, "studentA");
+        var userB = await RegisterAndSignInAsync(b, "studentB");
+        var food = await AddCategoryAsync(a, userA, "Food", TransactionType.Expense);
+        var salary = await AddCategoryAsync(a, userA, "Salary", TransactionType.Income);
+        var other = await AddCategoryAsync(b, userB, "Private", TransactionType.Expense);
+        using var budget = await PostSaveBudgetAsync(a, food.Id.ToString(), "2026", "12", "1.000.000");
+        Assert.Equal(HttpStatusCode.Redirect, budget.StatusCode);
+
+        await using var context = _database.CreateContext();
+        context.Transactions.AddRange(
+            Entry(food, new DateOnly(2026, 12, 1), 300000m),
+            Entry(food, new DateOnly(2026, 12, 31), 500000m),
+            Entry(food, new DateOnly(2026, 11, 30), 25000m),
+            Entry(food, new DateOnly(2027, 1, 1), 35000m),
+            Entry(salary, new DateOnly(2026, 12, 15), 100000m),
+            Entry(other, new DateOnly(2026, 12, 31), 900000m));
+        await context.SaveChangesAsync();
+
+        const string path = "/Budgets?year=2026&month=12";
+        var html = WebUtility.HtmlDecode(await a.GetStringAsync(path + "&userId=" + userB));
+        Assert.Contains("800.000 ₫", html);
+        Assert.Contains("200.000 ₫", html);
+        Assert.Contains("80%", html);
+        Assert.DoesNotContain("Salary", html);
+        Assert.DoesNotContain("Private", html);
+        Assert.DoesNotContain("900.000 ₫", html);
+
+        const string expensePath = "/Transactions/CreateExpense";
+        using var expense = await a.PostAsync(expensePath, new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = await GetAntiforgeryTokenAsync(a, expensePath),
+            ["CategoryId"] = food.Id.ToString(),
+            ["Amount"] = "400.000",
+            ["OccurredOn"] = "2026-12-24"
+        }));
+        Assert.Equal(HttpStatusCode.Redirect, expense.StatusCode);
+        var refreshed = WebUtility.HtmlDecode(await a.GetStringAsync(path));
+        Assert.Contains("1.200.000 ₫", refreshed);
+        Assert.Contains("Vượt hạn mức", refreshed);
+        Assert.Contains("200.000 ₫", refreshed);
+        Assert.Contains("120%", refreshed);
+        Assert.Contains("max=\"100\" value=\"100\"", refreshed);
+        var otherPage = WebUtility.HtmlDecode(await b.GetStringAsync(path));
+        Assert.Contains("900.000 ₫", otherPage);
+        Assert.DoesNotContain("Food", otherPage);
+    }
+
+    [Theory]
+    [InlineData(0, 1000000, 0, false)]
+    [InlineData(800000, 200000, 80, false)]
+    [InlineData(1000000, 0, 100, false)]
+    [InlineData(1200000, -200000, 120, true)]
+    public void Progress_ComputesRemainingAndActualPercentage(int spent, int remaining, int percent, bool exceeded)
+    {
+        var item = new BudgetProgressItemDto(1, "Food", "", "", 1000000m, spent);
+        Assert.True(item.HasBudget);
+        Assert.Equal((decimal)remaining, item.RemainingAmount);
+        Assert.Equal((decimal)percent, item.UtilizationPercent);
+        Assert.Equal(exceeded, item.IsExceeded);
+    }
+
+    [Theory]
+    [InlineData(2028, 2, 29)]
+    [InlineData(9999, 12, 31)]
+    public async Task Progress_IncludesLastDayAndUnspentCategories(int year, int month, int day)
+    {
+        using var client = CreateClient();
+        var userId = await RegisterAndSignInAsync(client, "student");
+        var food = await AddCategoryAsync(client, userId, "Food", TransactionType.Expense);
+        var travel = await AddCategoryAsync(client, userId, "Travel", TransactionType.Expense);
+        await using var context = _database.CreateContext();
+        context.Transactions.Add(Entry(food, new DateOnly(year, month, day), 45000m));
+        await context.SaveChangesAsync();
+        var service = new BudgetService(context, new CategoryService(context));
+        var progress = await service.GetMonthlyProgressAsync(userId, year, month);
+        Assert.Equal(2, progress.Count);
+        var spent = progress.Single(item => item.CategoryId == food.Id);
+        Assert.Equal(45000m, spent.SpentAmount);
+        Assert.False(spent.HasBudget);
+        Assert.Null(spent.LimitAmount);
+        Assert.Null(spent.RemainingAmount);
+        Assert.Null(spent.UtilizationPercent);
+        Assert.False(spent.IsExceeded);
+        Assert.Equal(0m, progress.Single(item => item.CategoryId == travel.Id).SpentAmount);
+    }
+
+    private static Transaction Entry(Category category, DateOnly date, decimal amount) => new()
+    {
+        CategoryId = category.Id,
+        UserId = category.UserId,
+        Type = category.Type,
+        OccurredOn = date,
+        Amount = amount
+    };
 
     [Fact]
     public async Task Budgets_AnonymousVisitor_RedirectsToLogin()
@@ -127,7 +228,11 @@ public class BudgetsTests : AuthenticatedWebTests
         Assert.True(novListStart >= 0, "Expected November budgets list to render.");
         var novListSection = novHtml[novListStart..];
         Assert.Contains("Food", novListSection);
-        Assert.DoesNotContain("Transport", novListSection);
+        // US07 lists every expense category, even when its limit belongs to another month.
+        Assert.Contains("Transport", novListSection);
+        Assert.Contains("Chưa đặt hạn mức", novListSection);
+        Assert.Contains("1 danh mục đã đặt hạn mức", novHtml);
+        Assert.DoesNotContain("300.000 ₫", novListSection);
 
         await using var context = _database.CreateContext();
         Assert.Equal(3, await context.Budgets.CountAsync(b => b.UserId == userId));
