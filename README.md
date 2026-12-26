@@ -2,9 +2,9 @@
 
 SmartPocket is a personal finance management web application for students, built with ASP.NET Core MVC, Entity Framework Core and SQLite using the Scrum framework.
 
-## Sprint 1 foundation (S1-01, S1-02)
+## Sprint 1 foundation (S1-01, S1-02, S1-03)
 
-The current implementation is an ASP.NET Core MVC application shell with the EF Core SQLite database foundation (`ApplicationDbContext`, connection string configuration, initial migration, and isolated SQLite test helpers). Authentication (Identity), categories and transactions are separate planned tasks. The `/health` endpoint is a liveness check only; it does not verify database readiness.
+SmartPocket uses ASP.NET Core MVC, EF Core SQLite and ASP.NET Core Identity. The `/health` endpoint checks application liveness. Categories and transactions are planned separately.
 
 ## Prerequisites
 
@@ -17,12 +17,14 @@ The current implementation is an ASP.NET Core MVC application shell with the EF 
 dotnet restore SmartPocket.slnx
 dotnet build SmartPocket.slnx --configuration Release --no-restore
 dotnet test SmartPocket.slnx --configuration Release --no-build --no-restore
+dotnet tool restore
+dotnet ef database update --project src/SmartPocket.Web/SmartPocket.Web.csproj --startup-project src/SmartPocket.Web/SmartPocket.Web.csproj
 dotnet run --project src/SmartPocket.Web/SmartPocket.Web.csproj
 ```
 
 Open the HTTP/HTTPS address printed by the application. `/` opens the home page; `/health` returns HTTP 200 and a JSON liveness response. Use the development certificate only for local HTTPS. If needed, use the HTTP launch profile for local testing.
 
-## Database & EF Core migrations (S1-02)
+## Database & EF Core migrations (S1-02, S1-03)
 
 The repository pins a local `dotnet-ef` tool (`10.0.16`) via the tool manifest. Restore it once and apply migrations with:
 
@@ -32,6 +34,10 @@ dotnet ef database update --project src/SmartPocket.Web/SmartPocket.Web.csproj -
 ```
 
 The default connection string is configured via `ConnectionStrings:DefaultConnection` in `src/SmartPocket.Web/appsettings.json` (`Data Source=App_Data/smartpocket.db`). Container runs override this via the `ConnectionStrings__DefaultConnection` environment variable. Local SQLite files under `App_Data/` and `*.db`/`*.sqlite*` journals are ignored by Git — never commit real databases or secrets.
+
+Apply the migrations before registering an account. `AddIdentity` follows `InitialCreate` and creates the Identity tables. Check the target connection and back up existing data before upgrading. Rolling back to `InitialCreate` drops the Identity tables and accounts. Restore a verified backup for databases with existing accounts.
+
+Open `/Account/Register` to create a test account and `/Account/Login` to sign in. See the [two-account test guide](docs/runbooks/S1-03-authentication.md).
 
 ## Project structure
 

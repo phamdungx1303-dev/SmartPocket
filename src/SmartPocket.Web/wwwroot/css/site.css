@@ -19,3 +19,88 @@ h1 { font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1.14; letter-spacing: -.0
 .site-footer { padding: 22px 0; border-top: 1px solid var(--border); color: #566a61; font-size: .85rem; }
 :focus-visible { outline: 3px solid #b38b39; outline-offset: 3px; }
 
+.header-inner, .account-nav { flex-wrap: wrap; }
+.header-inner { padding-block: 12px; gap: 8px; }
+.account-nav { display: flex; align-items: center; gap: 16px; }
+.account-nav button { border: 0; padding: 0; background: transparent; font: inherit; font-weight: 600; cursor: pointer; }
+.account-shell {
+    display: grid;
+    grid-template-columns: 46% 1fr;
+    max-width: 1040px;
+    min-height: 560px;
+    margin: clamp(24px, 4vw, 56px) auto;
+    border-radius: 16px;
+    overflow: hidden;
+    background: white;
+    box-shadow: 0 8px 32px rgb(23 47 43 / 8%);
+}
+
+.account-shell::before {
+    content: "";
+    background: #ccdadd url("wallet.jpg") center / cover;
+}
+
+.account-panel {
+    width: min(100% - 64px, 380px);
+    margin: auto;
+    padding-block: 44px;
+    color: #172f2b;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.account-panel h1 { font-size: 2rem; letter-spacing: -.04em; margin-bottom: 8px; }
+.account-intro, .account-switch, #password-hint { color: #49625c; }
+.account-intro { margin: 0 0 28px; }
+.account-switch { text-align: center; margin: 20px 0 0; }
+.account-panel label { display: block; margin: 18px 0 6px; font-size: .94rem; font-weight: 600; }
+.account-panel input {
+    width: 100%;
+    padding: 11px 14px;
+    border: 1px solid #a9bdb6;
+    border-radius: 8px;
+    font: inherit;
+    color: inherit;
+    background: #fff;
+}
+.account-panel input.input-validation-error { border-color: #b42337; }
+.password-field { position: relative; }
+.password-field input { padding-right: 74px; }
+.password-field button {
+    position: absolute;
+    inset: 3px 4px 3px auto;
+    min-width: 62px;
+    border: 0;
+    background: white;
+    color: #0b6b55;
+    font: inherit;
+    font-size: .9rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+#password-hint { font-size: .875rem; margin: 6px 0 0; }
+.account-panel .status-link {
+    width: 100%;
+    margin-top: 24px;
+    text-align: center;
+    background: #0b6b55;
+    border: 0;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+.account-panel .status-link:hover { background: #085442; }
+.account-panel .nav-link:hover, .account-nav .nav-link:hover { text-decoration: underline; }
+.account-panel .field-validation-error { display: block; margin-top: 4px; font-size: .875rem; }
+.account-panel .field-validation-error, .account-panel .validation-summary-errors { color: #b42337; }
+.account-panel .validation-summary-valid { display: none; }
+.account-panel :focus-visible, .account-nav :focus-visible { outline-color: #176cc0; }
+
+@media (max-width: 767px) {
+    .account-shell { grid-template-columns: 1fr; min-height: 0; margin-block: 16px 24px; }
+    .account-shell::before { height: clamp(128px, 36vw, 200px); background-position: center 44%; }
+    .account-panel { width: min(100% - 40px, 380px); padding-block: 24px; }
+    .account-panel h1 { font-size: 1.75rem; }
+    .account-intro { margin-bottom: 16px; }
+}
+
