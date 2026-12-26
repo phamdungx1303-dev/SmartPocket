@@ -7,6 +7,7 @@
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap-grid.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/expenses.css" asp-append-version="true" />
 </head>
 <body>
     <header class="site-header">
@@ -17,6 +18,7 @@
                 @if (User.Identity?.IsAuthenticated == true)
                 {
                     <a class="nav-link" asp-controller="Categories" asp-action="Index">Danh mục</a>
+                    <a class="nav-link" asp-controller="Transactions" asp-action="CreateExpense">Ghi khoản chi</a>
                     <a class="nav-link" asp-controller="Account" asp-action="Profile">Tài khoản</a>
                     <form asp-controller="Account" asp-action="Logout" method="post">
                         <button class="nav-link" type="submit">Đăng xuất</button>
