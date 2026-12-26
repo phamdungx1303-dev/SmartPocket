@@ -4,6 +4,13 @@ using System.Text.RegularExpressions;
 
 namespace SmartPocket.Web.Models;
 
+public enum BudgetAlertLevel
+{
+    None = 0,
+    Near = 1,
+    Exceeded = 2
+}
+
 public static partial class VndAmountParser
 {
     private static readonly CultureInfo ViCulture = CultureInfo.GetCultureInfo("vi-VN");
@@ -110,5 +117,25 @@ public static partial class VndAmountParser
             .TrimEnd('0');
 
         return $"{sign}{intFormatted},{fracFormatted}";
+    }
+
+    public static BudgetAlertLevel EvaluateBudgetAlert(decimal? limitAmount, decimal spentAmount)
+    {
+        if (limitAmount is not > 0m || spentAmount <= 0m)
+        {
+            return BudgetAlertLevel.None;
+        }
+
+        if (spentAmount >= limitAmount.Value)
+        {
+            return BudgetAlertLevel.Exceeded;
+        }
+
+        // Exact 80% threshold check: spent / limit >= 4 / 5  <=>  5 * spent >= 4 * limit
+        var (spentUnscaled, spentScale) = GetParts(spentAmount);
+        var (limitUnscaled, limitScale) = GetParts(limitAmount.Value);
+        var left = spentUnscaled * 5 * BigInteger.Pow(10, limitScale);
+        var right = limitUnscaled * 4 * BigInteger.Pow(10, spentScale);
+        return left >= right ? BudgetAlertLevel.Near : BudgetAlertLevel.None;
     }
 }

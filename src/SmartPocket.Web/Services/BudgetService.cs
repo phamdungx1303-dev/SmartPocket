@@ -42,6 +42,22 @@ public sealed record BudgetProgressItemDto(
         }
     }
     public bool IsExceeded => HasBudget && SpentAmount > LimitAmount;
+    public BudgetAlertLevel AlertLevel => VndAmountParser.EvaluateBudgetAlert(LimitAmount, SpentAmount);
+}
+
+public sealed record BudgetAlertItemDto(
+    int CategoryId,
+    string CategoryName,
+    int Year,
+    int Month,
+    decimal LimitAmount,
+    decimal SpentAmount,
+    decimal? UtilizationPercent,
+    BudgetAlertLevel Level)
+{
+    public bool IsOverLimit => SpentAmount > LimitAmount;
+    public decimal OverAmount => IsOverLimit ? SpentAmount - LimitAmount : 0m;
+    public decimal RemainingAmount => LimitAmount - SpentAmount;
 }
 
 public sealed record UpsertBudgetInput(
@@ -77,6 +93,19 @@ public interface IBudgetService
 
     Task<IReadOnlyList<BudgetProgressItemDto>> GetMonthlyProgressAsync(
         string userId,
+        int year,
+        int month,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<BudgetAlertItemDto>> GetMonthlyAlertsAsync(
+        string userId,
+        int year,
+        int month,
+        CancellationToken cancellationToken = default);
+
+    Task<BudgetAlertItemDto?> GetCategoryAlertAsync(
+        string userId,
+        int categoryId,
         int year,
         int month,
         CancellationToken cancellationToken = default);
@@ -152,6 +181,47 @@ public sealed class BudgetService(
                 (decimal?)budget.LimitAmount, (decimal?)total.Spent ?? 0m);
 
         return await progress.ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<BudgetAlertItemDto>> GetMonthlyAlertsAsync(
+        string userId,
+        int year,
+        int month,
+        CancellationToken cancellationToken = default)
+    {
+        var progress = await GetMonthlyProgressAsync(userId, year, month, cancellationToken);
+
+        return progress
+            .Where(item => item.HasBudget && item.AlertLevel != BudgetAlertLevel.None)
+            .OrderByDescending(item => item.AlertLevel)
+            .ThenBy(item => item.CategoryName)
+            .ThenBy(item => item.CategoryId)
+            .Select(item => new BudgetAlertItemDto(
+                item.CategoryId,
+                item.CategoryName,
+                year,
+                month,
+                item.LimitAmount!.Value,
+                item.SpentAmount,
+                item.UtilizationPercent,
+                item.AlertLevel))
+            .ToList();
+    }
+
+    public async Task<BudgetAlertItemDto?> GetCategoryAlertAsync(
+        string userId,
+        int categoryId,
+        int year,
+        int month,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(userId) || categoryId <= 0 || year is < 1 or > 9999 || month is < 1 or > 12)
+        {
+            return null;
+        }
+
+        var alerts = await GetMonthlyAlertsAsync(userId, year, month, cancellationToken);
+        return alerts.SingleOrDefault(alert => alert.CategoryId == categoryId);
     }
 
     public async Task<BudgetUpsertResult> UpsertAsync(
