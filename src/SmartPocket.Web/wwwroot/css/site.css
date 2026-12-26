@@ -153,7 +153,7 @@ h1 { font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1.14; letter-spacing: -.0
 }
 .categories-alert-error.validation-summary-valid { display: none; }
 .categories-field { margin-bottom: 16px; }
-.categories-field label,
+.categories-field > label,
 .categories-fieldset legend {
     display: block;
     font-size: .94rem;
@@ -172,6 +172,7 @@ h1 { font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1.14; letter-spacing: -.0
     color: #172f2b;
     background: #fff;
 }
+.categories-field input.input-validation-error { border-color: #b42337; }
 .categories-field .field-validation-error {
     display: block;
     margin-top: 4px;

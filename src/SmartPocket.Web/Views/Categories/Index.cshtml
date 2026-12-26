@@ -27,12 +27,13 @@
                     <input id="Name"
                            name="Name"
                            type="text"
+                           class="@(ViewData.ModelState["Name"]?.Errors.Count > 0 ? "input-validation-error" : null)"
                            value="@Model.Form.Name"
                            maxlength="@CategoryPresets.NameMaxLength"
                            placeholder="Ví dụ: Ăn uống, Trợ cấp"
                            required
-                           aria-invalid="@(ViewData.ModelState.ContainsKey("Name") && ViewData.ModelState["Name"]!.Errors.Count > 0 ? "true" : "false")" />
-                    <span class="field-validation-error" data-valmsg-for="Name">@Html.ValidationMessage("Name")</span>
+                           aria-invalid="@(ViewData.ModelState["Name"]?.Errors.Count > 0 ? "true" : "false")" />
+                    @Html.ValidationMessage("Name")
                 </div>
 
                 <div class="categories-field">
@@ -41,7 +42,7 @@
                         <option value="@TransactionType.Expense" selected="@(Model.Form.Type == TransactionType.Expense)">Chi tiêu</option>
                         <option value="@TransactionType.Income" selected="@(Model.Form.Type == TransactionType.Income)">Thu nhập</option>
                     </select>
-                    <span class="field-validation-error" data-valmsg-for="Type">@Html.ValidationMessage("Type")</span>
+                    @Html.ValidationMessage("Type")
                 </div>
 
                 <fieldset class="categories-field categories-fieldset">
@@ -59,7 +60,7 @@
                             </label>
                         }
                     </div>
-                    <span class="field-validation-error" data-valmsg-for="Color">@Html.ValidationMessage("Color")</span>
+                    @Html.ValidationMessage("Color")
                 </fieldset>
 
                 <fieldset class="categories-field categories-fieldset">
@@ -79,7 +80,7 @@
                             </label>
                         }
                     </div>
-                    <span class="field-validation-error" data-valmsg-for="Icon">@Html.ValidationMessage("Icon")</span>
+                    @Html.ValidationMessage("Icon")
                 </fieldset>
 
                 <button class="categories-submit" type="submit">Lưu danh mục</button>
