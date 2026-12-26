@@ -39,6 +39,7 @@
                 <div class="categories-field">
                     <label for="Type">Loại danh mục</label>
                     <select id="Type" name="Type" required>
+                        <option value="" selected="@(Model.Form.Type is null)">-- Chọn loại danh mục --</option>
                         <option value="@TransactionType.Expense" selected="@(Model.Form.Type == TransactionType.Expense)">Chi tiêu</option>
                         <option value="@TransactionType.Income" selected="@(Model.Form.Type == TransactionType.Income)">Thu nhập</option>
                     </select>

@@ -226,6 +226,38 @@ public class CategoriesTests : IAsyncLifetime
         Assert.Empty(await context.Categories.ToListAsync());
     }
 
+    [Theory]
+    [InlineData("Type", "Vui lòng chọn loại danh mục.")]
+    [InlineData("Icon", "Vui lòng chọn biểu tượng.")]
+    [InlineData("Color", "Vui lòng chọn màu sắc.")]
+    public async Task CreateCategory_MissingRequiredFormField_ReturnsValidationErrorWithoutWritingDb(
+        string missingField,
+        string expectedMessage)
+    {
+        using var client = CreateClient();
+        await RegisterAndSignInAsync(client, "missing_field_u1");
+
+        var token = await GetAntiforgeryTokenAsync(client, "/Categories");
+        var fields = new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token,
+            ["Name"] = "Food",
+            ["Type"] = nameof(TransactionType.Expense),
+            ["Icon"] = "bi-cup-hot",
+            ["Color"] = "#0B6B55"
+        };
+        Assert.True(fields.Remove(missingField));
+
+        using var response = await client.PostAsync("/Categories/Create", new FormUrlEncodedContent(fields));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        Assert.Contains(expectedMessage, html);
+
+        await using var context = _database.CreateContext();
+        Assert.Empty(await context.Categories.ToListAsync());
+    }
+
     [Fact]
     public async Task Categories_TwoUsersIsolation_RejectsCrossUserDetailsAndIgnoresTamperedUserId()
     {

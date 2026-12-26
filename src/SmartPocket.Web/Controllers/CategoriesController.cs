@@ -26,7 +26,7 @@ public sealed class CategoriesController(
 
         var viewModel = await BuildIndexViewModelAsync(
             userId,
-            new CreateCategoryViewModel(),
+            CreateCategoryViewModel.CreateDefault(),
             TempData[SuccessTempDataKey] as string,
             cancellationToken);
 
@@ -45,7 +45,7 @@ public sealed class CategoriesController(
             return Challenge();
         }
 
-        if (!ModelState.IsValid)
+        if (!ModelState.IsValid || model.Type is null)
         {
             var invalidViewModel = await BuildIndexViewModelAsync(userId, model, null, cancellationToken);
             return View(nameof(Index), invalidViewModel);
@@ -53,7 +53,7 @@ public sealed class CategoriesController(
 
         var result = await categoryService.CreateAsync(
             userId,
-            new CreateCategoryInput(model.Name, model.Type, model.Icon, model.Color),
+            new CreateCategoryInput(model.Name, model.Type.Value, model.Icon, model.Color),
             cancellationToken);
 
         if (!result.Succeeded)
