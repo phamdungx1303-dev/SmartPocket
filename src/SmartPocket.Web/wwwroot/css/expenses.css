@@ -1,0 +1,57 @@
+.expense-panel {
+    max-width: 560px;
+    margin: clamp(20px, 5vw, 56px) auto;
+    padding: clamp(20px, 4vw, 36px);
+    border-radius: 16px;
+    border: 1px solid #ccdad5;
+    background: #fff;
+    color: #172f2b;
+    overflow-wrap: anywhere;
+}
+.expense-panel h1 { font-size: 1.75rem; letter-spacing: -.035em; margin-bottom: 24px; }
+.expense-panel label { display: block; margin: 18px 0 6px; font-weight: 600; }
+.expense-panel label span { color: #49625c; font-weight: 400; }
+.expense-panel input, .expense-panel select, .expense-panel textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid #a9bdb6;
+    border-radius: 8px;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+}
+.expense-panel textarea { resize: vertical; }
+.expense-panel #Amount, .expense-total {
+    font-size: 1.75rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.expense-panel #Amount { background: #f4f7f6; }
+.expense-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.expense-panel .status-link {
+    font: inherit;
+    font-weight: 700;
+    border: 0;
+    cursor: pointer;
+    width: 100%;
+    text-align: center;
+    background: #0b6b55;
+    margin-top: 20px;
+}
+.expense-panel .status-link:hover { background: #085442; }
+.expense-panel :focus-visible { outline-color: #176cc0; }
+.expense-panel .field-validation-error, .expense-panel .validation-summary-errors { color: #b42337; }
+.expense-panel .input-validation-error { border-color: #b42337; }
+.expense-total { color: #b42337; margin: 0 0 16px; }
+.expense-panel dl { margin: 0; }
+.expense-panel dl div { display: grid; grid-template-columns: 40% 1fr; border-top: 1px solid #ccdad5; padding: 12px 0; }
+.expense-panel dt { color: #49625c; }
+.expense-panel dd { margin: 0; text-align: right; }
+.expense-note { white-space: pre-wrap; }
+
+@media (max-width: 550px) {
+    .expense-fields { grid-template-columns: 1fr; gap: 0; }
+    .expense-panel dl div { grid-template-columns: 1fr; }
+    .expense-panel dd { text-align: left; }
+}

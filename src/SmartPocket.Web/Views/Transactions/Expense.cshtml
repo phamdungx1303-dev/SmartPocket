@@ -1,0 +1,17 @@
+@model Transaction
+@using System.Globalization
+@{ ViewData["Title"] = "Khoản chi đã lưu"; }
+
+<section class="expense-panel">
+    <h1>Đã lưu khoản chi</h1>
+    <p class="expense-total">@Model.Amount.ToString("#,##0.############################", CultureInfo.GetCultureInfo("vi-VN")) ₫</p>
+    <dl>
+        <div><dt>Danh mục</dt><dd>@Model.Category.Name</dd></div>
+        <div><dt>Ngày giao dịch</dt><dd>@Model.OccurredOn.ToString("dd/MM/yyyy")</dd></div>
+        @if (!string.IsNullOrWhiteSpace(Model.Note))
+        {
+            <div><dt>Ghi chú</dt><dd class="expense-note">@Model.Note</dd></div>
+        }
+    </dl>
+    <a class="status-link" asp-action="CreateExpense">Ghi khoản chi mới</a>
+</section>
