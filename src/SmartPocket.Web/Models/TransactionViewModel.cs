@@ -1,6 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Globalization;
-using System.Text.RegularExpressions;
 using SmartPocket.Web.Services;
 
 namespace SmartPocket.Web.Models;
@@ -30,10 +28,7 @@ public sealed class TransactionViewModel : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        var input = Amount?.Trim() ?? "";
-        if (!Regex.IsMatch(input, @"^(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)(?:,[0-9]+)?$") ||
-            !decimal.TryParse(input, NumberStyles.AllowThousands | NumberStyles.AllowDecimalPoint,
-                CultureInfo.GetCultureInfo("vi-VN"), out var amount) || amount <= 0)
+        if (!VndAmountParser.TryParsePositive(Amount, out var amount))
         {
             yield return new ValidationResult("Số tiền phải lớn hơn 0 VND. Ví dụ 45.000.", [nameof(Amount)]);
             yield break;

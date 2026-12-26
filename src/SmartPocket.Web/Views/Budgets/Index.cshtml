@@ -1,0 +1,211 @@
+@model BudgetsIndexViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Ngân sách theo tháng";
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
+    var categoryHasError = ViewData.ModelState["CategoryId"]?.Errors.Count > 0;
+    var monthHasError = ViewData.ModelState["Month"]?.Errors.Count > 0;
+    var yearHasError = ViewData.ModelState["Year"]?.Errors.Count > 0;
+    var limitHasError = ViewData.ModelState["LimitAmount"]?.Errors.Count > 0;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/budgets.css" asp-append-version="true" />
+}
+
+<section class="budgets-page">
+    <div class="budgets-header">
+        <div>
+            <h1>Ngân sách theo tháng</h1>
+            <p class="budgets-subtitle">Đặt hạn mức chi tiêu bằng VND cho từng danh mục chi trong tháng. Mỗi danh mục có một hạn mức duy nhất mỗi tháng.</p>
+        </div>
+
+        <form class="budgets-period-form" asp-action="Index" method="get" aria-label="Chọn tháng xem ngân sách">
+            <div class="budgets-period-controls">
+                <div class="budgets-period-field">
+                    <label for="filter-month">Tháng</label>
+                    <select id="filter-month" name="month">
+                        @for (var m = 1; m <= 12; m++)
+                        {
+                            <option value="@m" selected="@(Model.Month == m)">Tháng @m</option>
+                        }
+                    </select>
+                </div>
+                <div class="budgets-period-field">
+                    <label for="filter-year">Năm</label>
+                    <input id="filter-year" name="year" type="number" min="1" max="9999" value="@Model.Year" required />
+                </div>
+                <button class="budgets-period-submit" type="submit">Xem tháng</button>
+            </div>
+            <div class="budgets-period-nav">
+                @if (Model.HasPreviousMonth)
+                {
+                    var prev = Model.PreviousPeriod;
+                    <a class="nav-link" asp-action="Index" asp-route-year="@prev.Year" asp-route-month="@prev.Month">← Tháng trước</a>
+                }
+                else
+                {
+                    <span class="budgets-period-disabled" aria-disabled="true">← Tháng trước</span>
+                }
+                <strong class="budgets-period-current">Tháng @Model.MonthLabel</strong>
+                @if (Model.HasNextMonth)
+                {
+                    var next = Model.NextPeriod;
+                    <a class="nav-link" asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month">Tháng sau →</a>
+                }
+                else
+                {
+                    <span class="budgets-period-disabled" aria-disabled="true">Tháng sau →</span>
+                }
+            </div>
+        </form>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.SuccessMessage))
+    {
+        <div class="budgets-alert budgets-alert-success" role="status">@Model.SuccessMessage</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.PeriodError))
+    {
+        <div class="budgets-alert budgets-alert-error" role="alert">@Model.PeriodError</div>
+    }
+
+    <div class="budgets-grid">
+        <article class="budgets-card">
+            <h2>@(Model.IsEditing ? "Cập nhật hạn mức chi" : "Thiết lập hạn mức chi")</h2>
+
+            @if (Model.ExpenseCategories.Count == 0)
+            {
+                <div class="budgets-empty-categories">
+                    <p>Bạn chưa có danh mục chi tiêu nào. Hãy tạo ít nhất một danh mục chi trước khi đặt hạn mức tháng.</p>
+                    <a class="budgets-btn-primary" asp-controller="Categories" asp-action="Index">Tạo danh mục chi</a>
+                </div>
+            }
+            else
+            {
+                <form asp-action="Save" method="post" novalidate>
+                    <div asp-validation-summary="ModelOnly" class="budgets-alert budgets-alert-error" role="alert"></div>
+
+                    <div class="budgets-field">
+                        <label for="CategoryId">Danh mục chi</label>
+                        <select id="CategoryId"
+                                name="CategoryId"
+                                class="@(categoryHasError ? "input-validation-error" : null)"
+                                required
+                                aria-invalid="@(categoryHasError ? "true" : "false")">
+                            <option value="" selected="@(Model.Form.CategoryId is null)">-- Chọn danh mục chi --</option>
+                            @foreach (var category in Model.ExpenseCategories)
+                            {
+                                <option value="@category.Id" selected="@(Model.Form.CategoryId == category.Id)">@category.Name</option>
+                            }
+                        </select>
+                        @Html.ValidationMessage("CategoryId", "", new { role = "alert" })
+                    </div>
+
+                    <div class="budgets-row-fields">
+                        <div class="budgets-field">
+                            <label for="Month">Tháng</label>
+                            <select id="Month"
+                                    name="Month"
+                                    class="@(monthHasError ? "input-validation-error" : null)"
+                                    required
+                                    aria-invalid="@(monthHasError ? "true" : "false")">
+                                <option value="" selected="@(Model.Form.Month is null)">-- Chọn tháng --</option>
+                                @for (var m = 1; m <= 12; m++)
+                                {
+                                    <option value="@m" selected="@(Model.Form.Month == m)">Tháng @m</option>
+                                }
+                            </select>
+                            @Html.ValidationMessage("Month", "", new { role = "alert" })
+                        </div>
+
+                        <div class="budgets-field">
+                            <label for="Year">Năm</label>
+                            <input id="Year"
+                                   name="Year"
+                                   type="number"
+                                   min="1"
+                                   max="9999"
+                                   class="@(yearHasError ? "input-validation-error" : null)"
+                                   value="@Model.Form.Year"
+                                   required
+                                   aria-invalid="@(yearHasError ? "true" : "false")" />
+                            @Html.ValidationMessage("Year", "", new { role = "alert" })
+                        </div>
+                    </div>
+
+                    <div class="budgets-field">
+                        <label for="LimitAmount">Hạn mức (VND)</label>
+                        <input id="LimitAmount"
+                               name="LimitAmount"
+                               type="text"
+                               inputmode="decimal"
+                               autocomplete="off"
+                               class="@(limitHasError ? "input-validation-error" : null)"
+                               value="@Model.Form.LimitAmount"
+                               placeholder="Ví dụ: 1.000.000"
+                               required
+                               aria-invalid="@(limitHasError ? "true" : "false")" />
+                        @Html.ValidationMessage("LimitAmount", "", new { role = "alert" })
+                    </div>
+
+                    <div class="budgets-form-actions">
+                        <button class="budgets-btn-primary" type="submit">@(Model.IsEditing ? "Cập nhật hạn mức" : "Lưu hạn mức")</button>
+                        @if (Model.IsEditing)
+                        {
+                            <a class="budgets-cancel-link nav-link" asp-action="Index" asp-route-year="@Model.Year" asp-route-month="@Model.Month">Hủy chỉnh sửa</a>
+                        }
+                    </div>
+                </form>
+            }
+        </article>
+
+        <article class="budgets-card">
+            <div class="budgets-list-header">
+                <div>
+                    <h2>Hạn mức tháng @Model.MonthLabel</h2>
+                    <span class="budgets-count">@Model.Budgets.Count danh mục đã đặt hạn mức</span>
+                </div>
+                <div class="budgets-total">
+                    <span class="budgets-total-label">Tổng hạn mức</span>
+                    <strong>@Model.FormattedTotalLimitAmount ₫</strong>
+                </div>
+            </div>
+
+            @if (Model.Budgets.Count == 0)
+            {
+                <p class="budgets-empty" role="status">Chưa có hạn mức nào cho tháng @Model.MonthLabel. Hãy chọn danh mục chi và nhập hạn mức ở biểu mẫu bên cạnh.</p>
+            }
+            else
+            {
+                <ul class="budgets-list" aria-label="Danh sách hạn mức tháng @Model.MonthLabel">
+                    @foreach (var budget in Model.Budgets)
+                    {
+                        <li class="budgets-item">
+                            <div class="budgets-item-main">
+                                <span class="categories-badge" style="background-color: @budget.CategoryColor;" aria-hidden="true">
+                                    <svg class="categories-svg" viewBox="0 0 16 16" fill="currentColor">
+                                        @Html.Raw(CategoryPresets.GetIconSvgPath(budget.CategoryIcon))
+                                    </svg>
+                                </span>
+                                <div class="budgets-item-text">
+                                    <strong>@budget.CategoryName</strong>
+                                    <span>Tháng @budget.MonthStart.ToString("MM/yyyy")</span>
+                                </div>
+                            </div>
+                            <div class="budgets-item-right">
+                                <strong class="budgets-item-amount">@budget.LimitAmount.ToString("#,##0.############################", culture) ₫</strong>
+                                <a class="budgets-edit-link"
+                                   asp-action="Index"
+                                   asp-route-year="@Model.Year"
+                                   asp-route-month="@Model.Month"
+                                   asp-route-editCategoryId="@budget.CategoryId">Sửa</a>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </article>
+    </div>
+</section>
