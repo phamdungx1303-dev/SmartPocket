@@ -125,14 +125,14 @@ public sealed class TransactionService(
         }
 
         var monthStart = new DateOnly(year, month, 1);
-        var nextMonthStart = monthStart.AddMonths(1);
+        var monthEnd = new DateOnly(year, month, DateTime.DaysInMonth(year, month));
 
         var monthTransactions = database.Transactions
             .AsNoTracking()
             .Where(t =>
                 t.UserId == userId &&
                 t.OccurredOn >= monthStart &&
-                t.OccurredOn < nextMonthStart);
+                t.OccurredOn <= monthEnd);
 
         var totalIncome = await monthTransactions
             .Where(t => t.Type == TransactionType.Income)

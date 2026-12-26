@@ -242,4 +242,23 @@ public class IncomeTests : AuthenticatedWebTests
         Assert.Equal(0m, october.TotalIncome);
         Assert.Equal(0m, october.TotalExpense);
     }
+
+    [Fact]
+    public async Task CreateIncome_MaxDateDecember9999_RedirectsAndRendersReceiptWithoutError()
+    {
+        using var client = CreateClient();
+        await RegisterAndSignInAsync(client, "max_date_user");
+        var salaryId = await AddCategoryAsync(client, "Salary", TransactionType.Income);
+
+        using var postResponse = await SubmitAsync(client, IncomePath, salaryId, "1000", "Biên ngày tối đa", "9999-12-31");
+        Assert.Equal(HttpStatusCode.Redirect, postResponse.StatusCode);
+
+        using var receiptResponse = await client.GetAsync(postResponse.Headers.Location!);
+        Assert.Equal(HttpStatusCode.OK, receiptResponse.StatusCode);
+        var html = WebUtility.HtmlDecode(await receiptResponse.Content.ReadAsStringAsync());
+        Assert.Contains("Đã lưu khoản thu", html);
+        Assert.Contains("31/12/9999", html);
+        Assert.Contains("data-testid=\"monthly-income-total\">1.000 ₫", html);
+        Assert.Contains("data-testid=\"monthly-expense-total\">0 ₫", html);
+    }
 }
