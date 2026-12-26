@@ -22,6 +22,7 @@ public sealed class TransactionViewModel : IValidatableObject
     public string? Note { get; set; }
 
     public decimal AmountVnd { get; private set; }
+    public TransactionType Type { get; internal set; }
     public IReadOnlyList<CategoryOptionDto> Categories { get; private set; } = [];
 
     public void SetCategories(IReadOnlyList<CategoryOptionDto> categories) => Categories = categories;

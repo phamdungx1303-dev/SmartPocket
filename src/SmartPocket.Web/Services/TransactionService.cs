@@ -23,6 +23,7 @@ public sealed record TransactionCreateResult(
 }
 
 public sealed record TransactionHistoryItem(
+    int Id,
     DateOnly OccurredOn,
     TransactionType Type,
     string CategoryName,
@@ -46,8 +47,13 @@ public interface ITransactionService
     Task<Transaction?> GetOwnedTransactionAsync(
         string userId,
         int id,
-        TransactionType type,
+        TransactionType? type = null,
         CancellationToken cancellationToken = default);
+
+    Task<bool> UpdateAsync(
+        string userId, int id, CreateTransactionInput input, CancellationToken cancellationToken = default);
+
+    Task<bool> DeleteAsync(string userId, int id, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<TransactionHistoryItem>> GetHistoryAsync(
         string userId,
@@ -111,20 +117,48 @@ public sealed class TransactionService(
     public Task<Transaction?> GetOwnedTransactionAsync(
         string userId,
         int id,
-        TransactionType type,
+        TransactionType? type = null,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(userId) || id <= 0 || !Enum.IsDefined(type))
+        if (string.IsNullOrWhiteSpace(userId) || id <= 0)
         {
             return Task.FromResult<Transaction?>(null);
         }
 
-        return database.Transactions
-            .AsNoTracking()
-            .Include(t => t.Category)
-            .SingleOrDefaultAsync(
-                t => t.Id == id && t.UserId == userId && t.Type == type,
-                cancellationToken);
+        var query = database.Transactions.AsNoTracking().Where(t => t.Id == id && t.UserId == userId);
+        if (type.HasValue)
+            query = query.Where(t => t.Type == type.Value);
+
+        return query.Include(t => t.Category).SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<bool> UpdateAsync(
+        string userId, int id, CreateTransactionInput input, CancellationToken cancellationToken = default)
+    {
+        var entry = await database.Transactions.SingleOrDefaultAsync(
+            t => t.Id == id && t.UserId == userId, cancellationToken);
+        if (entry is null || input.Amount <= 0)
+            return false;
+
+        var category = await categories.GetOwnedCategoryAsync(
+            userId, input.CategoryId, entry.Type, cancellationToken);
+        if (category is null)
+            return false;
+
+        entry.CategoryId = category.Id;
+        entry.Amount = input.Amount;
+        entry.OccurredOn = input.OccurredOn;
+        entry.Note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim();
+        await database.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> DeleteAsync(string userId, int id, CancellationToken cancellationToken = default)
+    {
+        var deleted = await database.Transactions
+            .Where(t => t.Id == id && t.UserId == userId)
+            .ExecuteDeleteAsync(cancellationToken);
+        return deleted == 1;
     }
 
     public async Task<IReadOnlyList<TransactionHistoryItem>> GetHistoryAsync(
@@ -148,7 +182,7 @@ public sealed class TransactionService(
         return await query
             .OrderByDescending(t => t.OccurredOn)
             .ThenByDescending(t => t.Id)
-            .Select(t => new TransactionHistoryItem(t.OccurredOn, t.Type, t.Category.Name, t.Amount, t.Note))
+            .Select(t => new TransactionHistoryItem(t.Id, t.OccurredOn, t.Type, t.Category.Name, t.Amount, t.Note))
             .ToListAsync(cancellationToken);
     }
 

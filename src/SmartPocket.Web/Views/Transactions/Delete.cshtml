@@ -1,0 +1,24 @@
+@model Transaction
+@using System.Globalization
+@{
+    ViewData["Title"] = "Xóa giao dịch";
+    var income = Model.Type == TransactionType.Income;
+}
+
+<section class="expense-panel">
+    <h1>Xóa @(income ? "khoản thu" : "khoản chi")?</h1>
+    <p class="@(income ? "income-total" : "expense-total")">@Model.Amount.ToString("#,##0.############################", CultureInfo.GetCultureInfo("vi-VN")) ₫</p>
+    <dl>
+        <div><dt>Danh mục</dt><dd>@Model.Category.Name</dd></div>
+        <div><dt>Ngày giao dịch</dt><dd>@Model.OccurredOn.ToString("dd/MM/yyyy")</dd></div>
+        @if (!string.IsNullOrWhiteSpace(Model.Note))
+        {
+            <div><dt>Ghi chú</dt><dd class="expense-note">@Model.Note</dd></div>
+        }
+    </dl>
+    <p>Giao dịch sẽ bị xóa khỏi lịch sử và các số liệu tổng hợp sẽ được cập nhật.</p>
+    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="transaction-actions">
+        <a class="nav-link" asp-action="History">Hủy</a>
+        <button class="status-link delete-confirm" type="submit" name="confirm" value="true">Xác nhận xóa</button>
+    </form>
+</section>

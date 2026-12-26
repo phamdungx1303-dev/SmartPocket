@@ -60,6 +60,16 @@
 .history-income { color: #08734d; }
 .history-expense { color: #b42337; }
 .history-empty { color: #49625c; }
+.history-success {
+    padding: 12px 16px;
+    background: #e6f4ee;
+    border-radius: 8px;
+    color: #08734d;
+}
+.history-changes { display: flex; justify-content: flex-end; gap: 16px; margin-top: 6px; }
+.history-changes a { color: #0b6b55; font-weight: 600; text-decoration: none; padding-block: 6px; }
+.history-changes a:last-child { color: #b42337; }
+.history-changes a:hover { text-decoration: underline; }
 
 @media (max-width: 900px) {
     .history-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }

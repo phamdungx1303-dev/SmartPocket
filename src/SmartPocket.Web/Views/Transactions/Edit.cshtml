@@ -1,0 +1,16 @@
+@model TransactionViewModel
+@{
+    var title = Model.Type == TransactionType.Income ? "Sửa khoản thu" : "Sửa khoản chi";
+    ViewData["Title"] = title;
+}
+
+<section class="expense-panel">
+    <h1>@title</h1>
+    <form asp-action="Edit" asp-route-id="@ViewContext.RouteData.Values["id"]" method="post">
+        <partial name="_TransactionFields" model="Model" />
+        <div class="transaction-actions">
+            <a class="nav-link" asp-action="History">Hủy</a>
+            <button class="status-link" type="submit">Lưu thay đổi</button>
+        </div>
+    </form>
+</section>
