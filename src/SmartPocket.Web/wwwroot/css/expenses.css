@@ -44,6 +44,49 @@
 .expense-panel .field-validation-error, .expense-panel .validation-summary-errors { color: #b42337; }
 .expense-panel .input-validation-error { border-color: #b42337; }
 .expense-total { color: #b42337; margin: 0 0 16px; }
+.income-total {
+    color: #08734d;
+    font-size: 1.75rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    margin: 0 0 16px;
+}
+.monthly-summary {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid #ccdad5;
+}
+.monthly-summary h2 {
+    font-size: 1rem;
+    margin: 0 0 12px;
+    color: #172f2b;
+}
+.monthly-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.monthly-summary-card {
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid #ccdad5;
+    background: #f4f7f6;
+}
+.monthly-summary-label {
+    display: block;
+    font-size: .85rem;
+    color: #49625c;
+    margin-bottom: 4px;
+}
+.monthly-summary-value {
+    display: block;
+    font-size: 1.15rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.monthly-income { color: #08734d; }
+.monthly-expense { color: #b42337; }
 .expense-panel dl { margin: 0; }
 .expense-panel dl div { display: grid; grid-template-columns: 40% 1fr; border-top: 1px solid #ccdad5; padding: 12px 0; }
 .expense-panel dt { color: #49625c; }
@@ -52,6 +95,7 @@
 
 @media (max-width: 550px) {
     .expense-fields { grid-template-columns: 1fr; gap: 0; }
+    .monthly-summary-grid { grid-template-columns: 1fr; }
     .expense-panel dl div { grid-template-columns: 1fr; }
     .expense-panel dd { text-align: left; }
 }

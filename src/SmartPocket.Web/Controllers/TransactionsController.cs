@@ -1,8 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using SmartPocket.Web.Data;
 using SmartPocket.Web.Models;
 using SmartPocket.Web.Services;
 
@@ -12,18 +10,22 @@ namespace SmartPocket.Web.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class TransactionsController(
     UserManager<ApplicationUser> users,
+    SignInManager<ApplicationUser> signIn,
     ICategoryService categories,
-    ApplicationDbContext database) : Controller
+    ITransactionService transactions) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> CreateExpense(CancellationToken cancellationToken)
     {
         var userId = users.GetUserId(User);
         if (userId is null)
+        {
+            await signIn.SignOutAsync();
             return Challenge();
+        }
 
         var model = new TransactionViewModel { OccurredOn = DateOnly.FromDateTime(DateTime.Today) };
-        return await ExpenseFormAsync(model, userId, cancellationToken);
+        return await FormViewAsync(nameof(CreateExpense), model, userId, TransactionType.Expense, cancellationToken);
     }
 
     [HttpPost]
@@ -31,31 +33,27 @@ public sealed class TransactionsController(
     {
         var userId = users.GetUserId(User);
         if (userId is null)
-            return Challenge();
-
-        if (!ModelState.IsValid)
-            return await ExpenseFormAsync(model, userId, cancellationToken);
-
-        var category = await categories.GetOwnedCategoryAsync(
-            userId, model.CategoryId!.Value, TransactionType.Expense, cancellationToken);
-        if (category is null)
         {
-            ModelState.AddModelError(nameof(model.CategoryId), "Danh mục chi không hợp lệ.");
-            return await ExpenseFormAsync(model, userId, cancellationToken);
+            await signIn.SignOutAsync();
+            return Challenge();
         }
 
-        var expense = new Transaction
+        if (!ModelState.IsValid)
+            return await FormViewAsync(nameof(CreateExpense), model, userId, TransactionType.Expense, cancellationToken);
+
+        var result = await transactions.CreateAsync(
+            userId,
+            TransactionType.Expense,
+            new CreateTransactionInput(model.AmountVnd, model.OccurredOn!.Value, model.CategoryId!.Value, model.Note),
+            cancellationToken);
+
+        if (!result.Succeeded)
         {
-            UserId = userId,
-            Type = TransactionType.Expense,
-            CategoryId = category.Id,
-            Amount = model.AmountVnd,
-            OccurredOn = model.OccurredOn!.Value,
-            Note = model.Note
-        };
-        database.Transactions.Add(expense);
-        await database.SaveChangesAsync(cancellationToken);
-        return RedirectToAction(nameof(Expense), new { id = expense.Id });
+            ModelState.AddModelError(nameof(model.CategoryId), result.CategoryError!);
+            return await FormViewAsync(nameof(CreateExpense), model, userId, TransactionType.Expense, cancellationToken);
+        }
+
+        return RedirectToAction(nameof(Expense), new { id = result.Transaction!.Id });
     }
 
     [HttpGet]
@@ -63,20 +61,86 @@ public sealed class TransactionsController(
     {
         var userId = users.GetUserId(User);
         if (userId is null)
+        {
+            await signIn.SignOutAsync();
             return Challenge();
+        }
 
-        var expense = await database.Transactions.AsNoTracking()
-            .Include(t => t.Category)
-            .SingleOrDefaultAsync(t => t.Id == id && t.UserId == userId &&
-                t.Type == TransactionType.Expense, cancellationToken);
+        var expense = await transactions.GetOwnedTransactionAsync(
+            userId, id, TransactionType.Expense, cancellationToken);
         return expense is null ? NotFound() : View(expense);
     }
 
-    private async Task<IActionResult> ExpenseFormAsync(
-        TransactionViewModel model, string userId, CancellationToken cancellationToken)
+    [HttpGet]
+    public async Task<IActionResult> CreateIncome(CancellationToken cancellationToken)
     {
-        model.SetCategories(await categories.GetDropdownOptionsAsync(
-            userId, TransactionType.Expense, cancellationToken));
-        return View(nameof(CreateExpense), model);
+        var userId = users.GetUserId(User);
+        if (userId is null)
+        {
+            await signIn.SignOutAsync();
+            return Challenge();
+        }
+
+        var model = new TransactionViewModel { OccurredOn = DateOnly.FromDateTime(DateTime.Today) };
+        return await FormViewAsync(nameof(CreateIncome), model, userId, TransactionType.Income, cancellationToken);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> CreateIncome(TransactionViewModel model, CancellationToken cancellationToken)
+    {
+        var userId = users.GetUserId(User);
+        if (userId is null)
+        {
+            await signIn.SignOutAsync();
+            return Challenge();
+        }
+
+        if (!ModelState.IsValid)
+            return await FormViewAsync(nameof(CreateIncome), model, userId, TransactionType.Income, cancellationToken);
+
+        var result = await transactions.CreateAsync(
+            userId,
+            TransactionType.Income,
+            new CreateTransactionInput(model.AmountVnd, model.OccurredOn!.Value, model.CategoryId!.Value, model.Note),
+            cancellationToken);
+
+        if (!result.Succeeded)
+        {
+            ModelState.AddModelError(nameof(model.CategoryId), result.CategoryError!);
+            return await FormViewAsync(nameof(CreateIncome), model, userId, TransactionType.Income, cancellationToken);
+        }
+
+        return RedirectToAction(nameof(Income), new { id = result.Transaction!.Id });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Income(int id, CancellationToken cancellationToken)
+    {
+        var userId = users.GetUserId(User);
+        if (userId is null)
+        {
+            await signIn.SignOutAsync();
+            return Challenge();
+        }
+
+        var income = await transactions.GetOwnedTransactionAsync(
+            userId, id, TransactionType.Income, cancellationToken);
+        if (income is null)
+            return NotFound();
+
+        var monthlyTotals = await transactions.GetMonthlyTotalsAsync(
+            userId, income.OccurredOn.Year, income.OccurredOn.Month, cancellationToken);
+        return View(new IncomeReceiptViewModel(income, monthlyTotals));
+    }
+
+    private async Task<IActionResult> FormViewAsync(
+        string viewName,
+        TransactionViewModel model,
+        string userId,
+        TransactionType type,
+        CancellationToken cancellationToken)
+    {
+        model.SetCategories(await categories.GetDropdownOptionsAsync(userId, type, cancellationToken));
+        return View(viewName, model);
     }
 }
