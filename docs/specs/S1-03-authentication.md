@@ -12,7 +12,7 @@ Sau khi [#2](https://github.com/phamdungx1303-dev/SmartPocket/issues/2) tích h�
 - **AC02** — Khách truy cập trang nghiệp vụ được chuyển tới đăng nhập. Sau khi xác thực, chỉ chuyển về đường dẫn nội bộ hợp lệ.
 - **AC03** — Máy chủ xác định UserId từ tài khoản hiện tại. POST thiếu hoặc sai antiforgery token bị từ chối trước khi thay đổi dữ liệu hoặc phiên.
 
-## Thiết kế đề xuất
+## Thiết kế triển khai
 
 | Thao tác | Đầu vào | Kết quả |
 | --- | --- | --- |
@@ -23,7 +23,9 @@ Sau khi [#2](https://github.com/phamdungx1303-dev/SmartPocket/issues/2) tích h�
 
 Dùng `ApplicationUser` với khóa chuỗi theo [ERD](../data/erd.md). Dùng Identity EF stores trên context của #2. Identity quản lý hash mật khẩu, cookie và tên đăng nhập chuẩn hóa. Tạo migration riêng cho Identity, kiểm tra trên DB trống và DB đã áp dụng migration của #2.
 
-Đặt authentication trước authorization. Áp dụng `[Authorize]` cho trang tài khoản và nghiệp vụ, cho phép khách vào đăng ký, đăng nhập, trang chủ và `/health`. Dùng `UserManager.GetUserId(User)` để xác định chủ sở hữu. ViewModel chỉ nhận các trường của từng form.
+Mở rộng `ApplicationDbContext` từ `IdentityDbContext<ApplicationUser>`. Migration `AddIdentity` tiếp nối `InitialCreate`, bổ sung các bảng Identity. Nhóm cần kiểm tra thứ tự migration và schema trước khi merge.
+
+Đặt authentication trước authorization. Chính sách mặc định yêu cầu đăng nhập. Cho phép khách vào đăng ký, đăng nhập, trang chủ, trang lỗi, `/health` và tài nguyên tĩnh. Dùng `UserManager.GetUserId(User)` để xác định chủ sở hữu. ViewModel chỉ nhận các trường của từng form.
 
 Áp dụng kiểm tra antiforgery cho các phương thức thay đổi trạng thái, dùng Razor Form Tag Helper để phát token. Giao diện tiếng Việt, hỗ trợ bàn phím, hiển thị lỗi rõ ràng và kiểm tra ở 375px.
 
