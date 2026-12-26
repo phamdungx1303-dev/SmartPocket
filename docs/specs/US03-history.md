@@ -6,7 +6,7 @@
 | --- | ---: | --- | --- | --- | --- |
 | 2 | 6 | Must | Phạm Anh Dũng | US01, US02, US05 | R1.0 |
 
-Issue: Tạo khi Sprint được chuẩn bị; không giả định số Issue.
+Issue [#24](https://github.com/phamdungx1303-dev/SmartPocket/issues/24) · T017–T020
 
 ## User Story
 Là sinh viên, tôi muốn lọc lịch sử theo khoảng ngày và danh mục để xem lại thu chi.
@@ -17,25 +17,30 @@ Là sinh viên, tôi muốn lọc lịch sử theo khoảng ngày và danh mục
 - [ ] AC03. Ngày đảo ngược báo lỗi, kết quả rỗng có thông báo.
 
 ## Thiết kế kỹ thuật
-Query theo owner, range inclusive, category, newest first; AsNoTracking; tải dữ liệu vừa đủ.
+GET `/Transactions/History` yêu cầu đăng nhập. Các tham số `FromDate`, `ToDate` (yyyy-MM-dd) và `CategoryId` đều tùy chọn. Khi có nhiều điều kiện, giao dịch phải thỏa tất cả. Cả hai ngày biên đều được tính. Ngày không hợp lệ, khoảng đảo ngược hoặc danh mục ngoài quyền hiển thị lỗi tại trường tương ứng.
 
-Dữ liệu và ràng buộc: [ERD](../data/erd.md), [data dictionary](../data/dictionary.md). MVC/Razor; route/action cụ thể là contract của PR thực thi, không tuyên bố endpoint đã tồn tại. Tất cả truy cập dữ liệu theo UserId xác định server; thay đổi dữ liệu có CSRF. Xem [kiến trúc](../architecture/system.md).
+Truy vấn chỉ đọc theo UserId từ principal, dùng `AsNoTracking` và lấy ngày, loại, tên danh mục, số tiền và ghi chú. Sắp xếp ngày giảm dần, rồi ID giảm dần cho các giao dịch cùng ngày. Không thay đổi schema.
+
+Dữ liệu và ràng buộc trong [ERD](../data/erd.md), [data dictionary](../data/dictionary.md) và [kiến trúc](../architecture/system.md).
 
 ## UI
-Bảng hoặc list giao dịch, filter từ/đến ngày và danh mục, lỗi range, empty state. Áp dụng [Design System](../ux/design-system.md), kiểm tra desktop và mobile 375px nếu có UI.
+Chọn **Lịch sử** sau khi đăng nhập. Lọc theo một hoặc cả hai mốc ngày và danh mục. **Xóa bộ lọc** trở về danh sách đầy đủ. Mỗi dòng hiển thị ngày, danh mục, ghi chú nếu có, loại thu/chi và số tiền VND. Giao diện áp dụng [Design System](../ux/design-system.md).
 
-## Case kiểm thử (chưa chạy)
+## Kết quả kiểm thử local
+
+Ngày 26/12/2026, `dotnet test SmartPocket.slnx -c Release --no-restore --logger "trx;LogFileName=US03-local.trx"` đạt 70/70, gồm 9 trường hợp trong `HistoryTests`. SQLite riêng, bản publish Release và Chrome ở 375px, 1280px. Lưu TRX và 8 ảnh `US03-*.png` trong `tests/SmartPocket.Tests/TestResults/`.
+
 ### TC-US03-01 — Integration (AC01–02)
 - Given: u1 có giao dịch 01/12, 15/12, 31/12; u2 có giao dịch tương tự.
 - When: Filter 01–31/12 + Food.
 - Then: Đúng biên bao gồm, đúng category, không có u2; mới nhất trước.
-- Kết quả: Not Run.
+- Kết quả đạt. Hai tài khoản có danh mục cùng tên. Lọc đúng hai biên, loại giao dịch ngoài khoảng và ngoài danh mục, không lộ dữ liệu u2. Các giao dịch cùng ngày giữ thứ tự ID giảm dần. Chrome hiển thị đúng 31, 15, 01/12 sau F5.
 
 ### TC-US03-02 — Negative (AC03)
 - Given: Từ 31/12 đến 01/12; tháng rỗng.
 - When: Lọc hai trường hợp.
 - Then: Báo khoảng ngày sai; tháng rỗng hiển thị empty state.
-- Kết quả: Not Run.
+- Kết quả đạt. Hiển thị lỗi khi đảo ngày, thông báo khi tháng trống. Kiểm tra thêm lọc một biên, ngày sai, ID danh mục không hợp lệ, khách chưa đăng nhập và mã hóa HTML. Chrome kiểm tra xóa bộ lọc, không có lỗi console hoặc tràn ngang.
 
 ## Ngoài phạm vi
 Không sửa/xóa, không xuất CSV.

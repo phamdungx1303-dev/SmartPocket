@@ -22,6 +22,13 @@ public sealed record TransactionCreateResult(
         new(false, null, message);
 }
 
+public sealed record TransactionHistoryItem(
+    DateOnly OccurredOn,
+    TransactionType Type,
+    string CategoryName,
+    decimal Amount,
+    string? Note);
+
 public sealed record MonthlyTotalsDto(
     int Year,
     int Month,
@@ -40,6 +47,13 @@ public interface ITransactionService
         string userId,
         int id,
         TransactionType type,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<TransactionHistoryItem>> GetHistoryAsync(
+        string userId,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        int? categoryId,
         CancellationToken cancellationToken = default);
 
     Task<MonthlyTotalsDto> GetMonthlyTotalsAsync(
@@ -111,6 +125,31 @@ public sealed class TransactionService(
             .SingleOrDefaultAsync(
                 t => t.Id == id && t.UserId == userId && t.Type == type,
                 cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<TransactionHistoryItem>> GetHistoryAsync(
+        string userId,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        int? categoryId,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+            return [];
+
+        var query = database.Transactions.AsNoTracking().Where(t => t.UserId == userId);
+        if (fromDate.HasValue)
+            query = query.Where(t => t.OccurredOn >= fromDate.Value);
+        if (toDate.HasValue)
+            query = query.Where(t => t.OccurredOn <= toDate.Value);
+        if (categoryId.HasValue)
+            query = query.Where(t => t.CategoryId == categoryId.Value);
+
+        return await query
+            .OrderByDescending(t => t.OccurredOn)
+            .ThenByDescending(t => t.Id)
+            .Select(t => new TransactionHistoryItem(t.OccurredOn, t.Type, t.Category.Name, t.Amount, t.Note))
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<MonthlyTotalsDto> GetMonthlyTotalsAsync(
