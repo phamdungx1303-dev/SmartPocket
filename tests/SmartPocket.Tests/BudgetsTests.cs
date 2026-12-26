@@ -15,6 +15,23 @@ public class BudgetsTests : AuthenticatedWebTests
     private const string SavePath = "/Budgets/Save";
 
     [Fact]
+    public async Task Progress_LargeExpenseWithSmallLimit_RendersWithoutOverflow()
+    {
+        using var client = CreateClient();
+        var user = await RegisterAndSignInAsync(client, "student");
+        var food = await AddCategoryAsync(client, user, "Food", TransactionType.Expense);
+        using var saved = await PostSaveBudgetAsync(client, food.Id.ToString(), "2026", "12", "1");
+        Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        await using var context = _database.CreateContext();
+        context.Transactions.Add(Entry(food, new DateOnly(2026, 12, 31), decimal.MaxValue));
+        await context.SaveChangesAsync();
+
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/Budgets?year=2026&month=12"));
+        Assert.Contains("7922816251426433759354395033500%", html);
+        Assert.Contains("max=\"100\" value=\"100\"", html);
+    }
+
+    [Fact]
     public async Task Progress_WithoutLimit_ShowsSpendingAndInstructions()
     {
         using var client = CreateClient();

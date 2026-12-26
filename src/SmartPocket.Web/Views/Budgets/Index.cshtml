@@ -207,12 +207,15 @@
                             </div>
                             @if (budget.HasBudget)
                             {
-                                var percent = budget.UtilizationPercent!.Value;
-                                <progress max="100" value="@Math.Min(percent, 100m).ToString(CultureInfo.InvariantCulture)"
+                                var percent = budget.UtilizationPercent;
+                                var label = percent?.ToString("0.##", culture)
+                                    ?? VndAmountParser.FormatLargePercentage(budget.SpentAmount, budget.LimitAmount!.Value);
+                                var barValue = budget.IsExceeded ? 100m : percent!.Value;
+                                <progress max="100" value="@barValue.ToString(CultureInfo.InvariantCulture)"
                                           aria-label="Tiến độ chi cho @budget.CategoryName"></progress>
                                 <div class="budget-status">
                                     <span>@(budget.IsExceeded ? "Vượt hạn mức" : "Còn lại") <strong>@Math.Abs(budget.RemainingAmount!.Value).ToString("#,##0.############################", culture) ₫</strong></span>
-                                    <strong>@percent.ToString("0.##", culture)%</strong>
+                                    <strong>@label%</strong>
                                 </div>
                             }
                             else

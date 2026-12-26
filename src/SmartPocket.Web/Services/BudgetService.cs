@@ -23,7 +23,24 @@ public sealed record BudgetProgressItemDto(
 {
     public bool HasBudget => LimitAmount > 0;
     public decimal? RemainingAmount => HasBudget ? LimitAmount - SpentAmount : null;
-    public decimal? UtilizationPercent => HasBudget ? SpentAmount / LimitAmount * 100m : null;
+    public decimal? UtilizationPercent
+    {
+        get
+        {
+            if (!HasBudget)
+                return null;
+
+            try
+            {
+                return SpentAmount / LimitAmount * 100m;
+            }
+            catch (OverflowException)
+            {
+                // The percentage can exceed decimal even when both amounts fit.
+                return null;
+            }
+        }
+    }
     public bool IsExceeded => HasBudget && SpentAmount > LimitAmount;
 }
 
