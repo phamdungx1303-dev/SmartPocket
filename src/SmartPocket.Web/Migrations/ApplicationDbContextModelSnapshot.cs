@@ -209,6 +209,49 @@ namespace SmartPocket.Web.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("SmartPocket.Web.Models.Budget", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CategoryType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("LimitAmount")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("MonthStart")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId", "UserId", "CategoryType");
+
+                    b.HasIndex("UserId", "CategoryId", "MonthStart")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Budgets_UserId_CategoryId_MonthStart");
+
+                    b.ToTable("Budgets", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Budgets_CategoryType", "CategoryType = 'Expense'");
+
+                            t.HasCheckConstraint("CK_Budgets_LimitAmount", "CAST(LimitAmount AS NUMERIC) > 0");
+
+                            t.HasCheckConstraint("CK_Budgets_MonthStart", "substr(MonthStart, 9, 2) = '01'");
+                        });
+                });
+
             modelBuilder.Entity("SmartPocket.Web.Models.Category", b =>
                 {
                     b.Property<int>("Id")
@@ -343,6 +386,24 @@ namespace SmartPocket.Web.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("SmartPocket.Web.Models.Budget", b =>
+                {
+                    b.HasOne("SmartPocket.Web.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SmartPocket.Web.Models.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId", "UserId", "CategoryType")
+                        .HasPrincipalKey("Id", "UserId", "Type")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
                 });
 
             modelBuilder.Entity("SmartPocket.Web.Models.Category", b =>
