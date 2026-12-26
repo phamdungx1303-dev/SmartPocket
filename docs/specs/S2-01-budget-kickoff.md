@@ -2,7 +2,7 @@
 
 **Issue:** [#23](https://github.com/phamdungx1303-dev/SmartPocket/issues/23) · **Sprint 2 (Day 4)** · **0 SP (TECH, 1.5h)** · **Phụ trách:** Đặng Quang Anh (`@dangquanganh-0909`) · **Phối hợp / Review:** Phạm Anh Dũng (`@phamdungx1303-dev`, PO)
 
-**Trạng thái:** SM (`@dangquanganh-0909`) đã xác nhận các đề xuất `D-S2-01`–`D-S2-04` ngày 26/12/2026; chờ PO (`@phamdungx1303-dev`) xác nhận chính thức và Approve PR #29. Chưa viết mã nguồn `US06`/`US07` trong task này.
+**Trạng thái:** PO Phạm Anh Dũng và SM Đặng Quang Anh đã xác nhận D-S2-01 đến D-S2-04 (26/12/2026); chờ Approve và merge PR #29 vào `develop`. Quyết định hosting được theo dõi riêng tại #27 và không chặn US06/US07.
 
 ---
 
@@ -62,7 +62,7 @@ Sprint 1 đã tích hợp đầy đủ trên `develop` tại commit `7fc0e2d` (P
 | --- | --- | --- |
 | **`US06` (`#25`)** | `GetMonthlyBudgetsAsync(string userId, int year, int month, CancellationToken ct)` → `IReadOnlyList<BudgetItemDto>` | Trả danh sách hạn mức tháng của user (`Id`, `CategoryId`, `CategoryName`, `CategoryIcon`, `CategoryColor`, `MonthStart`, `LimitAmount`), `AsNoTracking()`, sắp xếp theo tên danh mục. |
 | **`US06` (`#25`)** | `UpsertAsync(string userId, UpsertBudgetInput input, CancellationToken ct)` → `BudgetUpsertResult` | Validate owner + `Expense` + `LimitAmount > 0` + `MonthStart`, tạo mới hoặc cập nhật hạn mức không trùng. |
-| **`US07` (`#26`)** | `GetMonthlyProgressAsync(string userId, int year, int month, CancellationToken ct)` → `IReadOnlyList<BudgetProgressItemDto>` | Mở rộng trên cùng service: lấy **toàn bộ danh mục chi (`Expense`) của `userId`** ghép với hạn mức và tổng chi tháng `[monthStart, monthEnd]`. Trả `CategoryId`, `CategoryName`, `CategoryIcon`, `CategoryColor`, `MonthStart`, `HasBudget`, `LimitAmount?`, `SpentAmount`, `RemainingAmount?`, `UtilizationPercent?`, `IsExceeded`. Danh mục chi **chưa có hạn mức** vẫn phải có mặt trong kết quả (`HasBudget = false`, `LimitAmount = null`, `RemainingAmount = null`, `UtilizationPercent = null`, `IsExceeded = false`, kèm `SpentAmount` thực tế) để `US07` không bỏ sót danh mục và hiển thị hướng dẫn đặt hạn mức. |
+| **`US07` (`#26`)** | `GetMonthlyProgressAsync(string userId, int year, int month, CancellationToken ct)` → `IReadOnlyList<BudgetProgressItemDto>` | Mở rộng trên cùng service: tính `SpentAmount`, `RemainingAmount`, `UtilizationPercent`, `IsExceeded`, `HasBudget` cho từng danh mục chi của user trong tháng, kể cả danh mục chưa có hạn mức. Khi `HasBudget = false`, vẫn trả `SpentAmount` để hiển thị cùng hướng dẫn đặt hạn mức. `RemainingAmount` và `UtilizationPercent` để trống, `IsExceeded = false`. |
 
 ### 4.2. Quy tắc biên tháng & công thức tiến độ (áp dụng Retro Sprint 1)
 
@@ -80,8 +80,8 @@ Sprint 1 đã tích hợp đầy đủ trên `develop` tại commit `7fc0e2d` (P
 
 ### 4.3. Route & điều hướng
 
-- Đã thống nhất đề xuất dùng `BudgetsController` (`[Authorize]`, `[ResponseCache(NoStore = true)]`) và **mở rộng trực tiếp `/Budgets`** (không tách trang `/Budgets/Progress`):
-  - `GET /Budgets?year={YYYY}&month={M}`: chọn tháng, form upsert hạn mức (`US06`), danh sách hạn mức đã đặt; `US07` mở rộng trực tiếp trên trang này để hiển thị cột/thanh tiến độ, số đã chi cho cả danh mục chưa có hạn mức và hướng dẫn đặt hạn mức.
+- Đề xuất dùng `BudgetsController` (`[Authorize]`, `[ResponseCache(NoStore = true)]`):
+  - `GET /Budgets?year={YYYY}&month={M}`: chọn tháng, form upsert hạn mức (`US06`), danh sách hạn mức đã đặt. `US07` mở rộng cùng màn hình để hiển thị tiến độ. Danh mục chưa có hạn mức vẫn hiển thị số đã chi và hướng dẫn đặt hạn mức.
   - `POST /Budgets/Save`: upsert hạn mức theo `(UserId, CategoryId, MonthStart)` và PRG redirect về `GET /Budgets?year={YYYY}&month={M}`.
 - Thêm liên kết `Ngân sách` trong `_Layout.cshtml` khi đã đăng nhập (từ `US06`).
 
@@ -118,14 +118,14 @@ Tất cả task đều **≤ 2 giờ**, đạt quy tắc DoR `≤ 4 giờ` cho U
 
 ---
 
-## 6. Bảng quyết định & xác nhận PO / SM
+## 6. Bảng quyết định PO & SM
 
-| Mã | Quyết định | Lựa chọn đã thống nhất (đề xuất) | Người xác nhận | Trạng thái |
-| --- | --- | --- | --- | --- |
-| `D-S2-01` | Schema `Budget` & composite FK tái sử dụng `AK_Categories_Id_UserId_Type` (`CategoryType = 'Expense'`, unique `(UserId, CategoryId, MonthStart)`) | Giữ nguyên thiết kế hiện tại | SM `@dangquanganh-0909` (26/12/2026); chờ PO `@phamdungx1303-dev` | Chờ PO xác nhận / Approve PR #29 |
-| `D-S2-02` | Lưu `LimitAmount` bằng `decimal` (EF Core 10 SQLite `TEXT`, CHECK `> 0`) và tách `VndAmountParser` dùng chung với `US01`/`US02` | Giữ nguyên thiết kế hiện tại | SM `@dangquanganh-0909` (26/12/2026); chờ PO `@phamdungx1303-dev` | Chờ PO xác nhận / Approve PR #29 |
-| `D-S2-03` | Quy ước biên tháng inclusive (`monthStart` .. `DateTime.DaysInMonth`) | Giữ nguyên theo Retro S1 và `TransactionService` | SM `@dangquanganh-0909` (26/12/2026); chờ PO `@phamdungx1303-dev` | Chờ PO xác nhận / Approve PR #29 |
-| `D-S2-04` | Route `US07` và dữ liệu danh mục chưa có hạn mức | Mở rộng trực tiếp `/Budgets`; `GetMonthlyProgressAsync` lấy toàn bộ danh mục chi của user (trả `HasBudget = false`, `LimitAmount = null`, kèm `SpentAmount` thực tế + hướng dẫn đặt hạn mức) | SM `@dangquanganh-0909` (26/12/2026); chờ PO `@phamdungx1303-dev` | Chờ PO xác nhận / Approve PR #29 |
-| `D-S2-05` | Hosting cho `#27 (S2-02 / T029)`: môi trường, chi phí, quyền triển khai | Theo dõi riêng tại Issue `#27`; **tách khỏi điều kiện bắt đầu `US06`/`US07`** | Nhóm (PO/SM) | Chờ xác nhận hosting, chi phí và quyền triển khai tại `#27` |
+| Mã | Nội dung | Lựa chọn | Trạng thái |
+| --- | --- | --- | --- |
+| `D-S2-01` | Schema `Budget` & composite FK tái sử dụng `AK_Categories_Id_UserId_Type` (`CategoryType = 'Expense'`, unique `(UserId, CategoryId, MonthStart)`) | Đồng ý | PO Phạm Anh Dũng và SM Đặng Quang Anh đã xác nhận (26/12/2026). |
+| `D-S2-02` | Lưu `LimitAmount` bằng `decimal` (EF Core 10 SQLite `TEXT`, CHECK `> 0`) và tách `VndAmountParser` dùng chung với `US01`/`US02` | Đồng ý | PO Phạm Anh Dũng và SM Đặng Quang Anh đã xác nhận (26/12/2026). |
+| `D-S2-03` | Quy ước biên tháng inclusive (`monthStart` .. `DateTime.DaysInMonth`) | Đồng ý (theo Retro S1) | PO Phạm Anh Dũng và SM Đặng Quang Anh đã xác nhận (26/12/2026). |
+| `D-S2-04` | Điểm hiển thị tiến độ `US07` | Mở rộng `/Budgets` (1 màn hình gọn) | PO Phạm Anh Dũng và SM Đặng Quang Anh đã xác nhận (26/12/2026). |
+| `D-S2-05` | Hosting cho `#27 (S2-02 / T029)`: môi trường, chi phí, quyền triển khai | Theo dõi riêng tại #27, không chặn US06/US07 | Chờ nhóm xác nhận môi trường, chi phí và quyền triển khai trước Day 6 |
 
-*(Ghi chú: AI hỗ trợ tổng hợp đặc tả thiết kế, đối chiếu baseline `develop` tại `7fc0e2d` và phân rã task theo yêu cầu của `@dangquanganh-0909`.)*
+*(Ghi chú: AI hỗ trợ tổng hợp đặc tả thiết kế, đối chiếu baseline `develop` tại `7fc0e2d` và phân rã task theo yêu cầu của `@dangquanganh-0909`. AI hỗ trợ ghi nhận lựa chọn của PO theo yêu cầu của `@phamdungx1303-dev`.)*
