@@ -1,0 +1,180 @@
+@model CategoriesIndexViewModel
+@{
+    ViewData["Title"] = "Danh mục thu chi";
+}
+
+<section class="categories-page">
+    <div class="categories-header">
+        <div>
+            <h1>Danh mục thu chi</h1>
+            <p class="categories-subtitle">Tạo danh mục riêng kèm màu sắc và biểu tượng để phân loại giao dịch của bạn.</p>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.SuccessMessage))
+    {
+        <div class="categories-alert categories-alert-success" role="status">@Model.SuccessMessage</div>
+    }
+
+    <div class="categories-grid">
+        <article class="categories-card">
+            <h2>Tạo danh mục mới</h2>
+            <form asp-action="Create" method="post" novalidate>
+                <div asp-validation-summary="ModelOnly" class="categories-alert categories-alert-error" role="alert"></div>
+
+                <div class="categories-field">
+                    <label for="Name">Tên danh mục</label>
+                    <input id="Name"
+                           name="Name"
+                           type="text"
+                           class="@(ViewData.ModelState["Name"]?.Errors.Count > 0 ? "input-validation-error" : null)"
+                           value="@Model.Form.Name"
+                           maxlength="@CategoryPresets.NameMaxLength"
+                           placeholder="Ví dụ: Ăn uống, Trợ cấp"
+                           required
+                           aria-invalid="@(ViewData.ModelState["Name"]?.Errors.Count > 0 ? "true" : "false")" />
+                    @Html.ValidationMessage("Name")
+                </div>
+
+                <div class="categories-field">
+                    <label for="Type">Loại danh mục</label>
+                    <select id="Type" name="Type" required>
+                        <option value="" selected="@(Model.Form.Type is null)">-- Chọn loại danh mục --</option>
+                        <option value="@TransactionType.Expense" selected="@(Model.Form.Type == TransactionType.Expense)">Chi tiêu</option>
+                        <option value="@TransactionType.Income" selected="@(Model.Form.Type == TransactionType.Income)">Thu nhập</option>
+                    </select>
+                    @Html.ValidationMessage("Type")
+                </div>
+
+                <fieldset class="categories-field categories-fieldset">
+                    <legend>Màu sắc</legend>
+                    <div class="categories-color-grid">
+                        @for (var i = 0; i < CategoryPresets.Colors.Count; i++)
+                        {
+                            var color = CategoryPresets.Colors[i];
+                            var inputId = $"color-{i}";
+                            var isChecked = string.Equals(Model.Form.Color, color.Value, StringComparison.OrdinalIgnoreCase);
+                            <label class="categories-color-option" for="@inputId">
+                                <input id="@inputId" type="radio" name="Color" value="@color.Value" checked="@isChecked" />
+                                <span class="categories-color-swatch" style="background-color: @color.Value;" aria-hidden="true"></span>
+                                <span>@color.Label</span>
+                            </label>
+                        }
+                    </div>
+                    @Html.ValidationMessage("Color")
+                </fieldset>
+
+                <fieldset class="categories-field categories-fieldset">
+                    <legend>Biểu tượng</legend>
+                    <div class="categories-icon-grid">
+                        @for (var i = 0; i < CategoryPresets.Icons.Count; i++)
+                        {
+                            var icon = CategoryPresets.Icons[i];
+                            var inputId = $"icon-{i}";
+                            var isChecked = string.Equals(Model.Form.Icon, icon.Value, StringComparison.OrdinalIgnoreCase);
+                            <label class="categories-icon-option" for="@inputId">
+                                <input id="@inputId" type="radio" name="Icon" value="@icon.Value" checked="@isChecked" />
+                                <svg class="categories-svg" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                    @Html.Raw(icon.SvgPath)
+                                </svg>
+                                <span>@icon.Label</span>
+                            </label>
+                        }
+                    </div>
+                    @Html.ValidationMessage("Icon")
+                </fieldset>
+
+                <button class="categories-submit" type="submit">Lưu danh mục</button>
+            </form>
+        </article>
+
+        <div class="categories-sidebar">
+            <article class="categories-card">
+                <h2>Danh mục chi tiêu <span class="categories-count">(@Model.ExpenseCategories.Count)</span></h2>
+                @if (Model.ExpenseCategories.Count == 0)
+                {
+                    <p class="categories-empty">Chưa có danh mục chi tiêu nào. Hãy tạo danh mục đầu tiên ở biểu mẫu bên cạnh.</p>
+                }
+                else
+                {
+                    <ul class="categories-list">
+                        @foreach (var category in Model.ExpenseCategories)
+                        {
+                            <li class="categories-item">
+                                <div class="categories-item-main">
+                                    <span class="categories-badge" style="background-color: @category.Color;" aria-hidden="true">
+                                        <svg class="categories-svg" viewBox="0 0 16 16" fill="currentColor">
+                                            @Html.Raw(CategoryPresets.GetIconSvgPath(category.Icon))
+                                        </svg>
+                                    </span>
+                                    <div class="categories-item-text">
+                                        <strong>@category.Name</strong>
+                                        <span>Chi tiêu · @CategoryPresets.GetColorLabel(category.Color)</span>
+                                    </div>
+                                </div>
+                                <a class="categories-link" asp-action="Details" asp-route-id="@category.Id">Chi tiết</a>
+                            </li>
+                        }
+                    </ul>
+                }
+            </article>
+
+            <article class="categories-card">
+                <h2>Danh mục thu nhập <span class="categories-count">(@Model.IncomeCategories.Count)</span></h2>
+                @if (Model.IncomeCategories.Count == 0)
+                {
+                    <p class="categories-empty">Chưa có danh mục thu nhập nào. Chọn loại “Thu nhập” để thêm mới.</p>
+                }
+                else
+                {
+                    <ul class="categories-list">
+                        @foreach (var category in Model.IncomeCategories)
+                        {
+                            <li class="categories-item">
+                                <div class="categories-item-main">
+                                    <span class="categories-badge" style="background-color: @category.Color;" aria-hidden="true">
+                                        <svg class="categories-svg" viewBox="0 0 16 16" fill="currentColor">
+                                            @Html.Raw(CategoryPresets.GetIconSvgPath(category.Icon))
+                                        </svg>
+                                    </span>
+                                    <div class="categories-item-text">
+                                        <strong>@category.Name</strong>
+                                        <span>Thu nhập · @CategoryPresets.GetColorLabel(category.Color)</span>
+                                    </div>
+                                </div>
+                                <a class="categories-link" asp-action="Details" asp-route-id="@category.Id">Chi tiết</a>
+                            </li>
+                        }
+                    </ul>
+                }
+            </article>
+
+            <article class="categories-card">
+                <h2>Ô chọn giao dịch (xem nhanh)</h2>
+                <p class="categories-empty">Danh mục mới tạo sẽ xuất hiện ngay trong đúng ô chọn theo loại sau khi tải lại trang.</p>
+
+                <div class="categories-field">
+                    <label for="expense-category-select">Danh mục cho khoản chi</label>
+                    <select id="expense-category-select">
+                        <option value="">-- Chọn danh mục chi --</option>
+                        @foreach (var category in Model.ExpenseCategories)
+                        {
+                            <option value="@category.Id">@category.Name</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="categories-field">
+                    <label for="income-category-select">Danh mục cho khoản thu</label>
+                    <select id="income-category-select">
+                        <option value="">-- Chọn danh mục thu --</option>
+                        @foreach (var category in Model.IncomeCategories)
+                        {
+                            <option value="@category.Id">@category.Name</option>
+                        }
+                    </select>
+                </div>
+            </article>
+        </div>
+    </div>
+</section>
