@@ -1,11 +1,11 @@
 # S1-03 — Kiểm thử xác thực với hai tài khoản
 
-Các bước dưới đây dựa trên [thiết kế đề xuất](../specs/S1-03-authentication.md). Cập nhật đường dẫn theo hợp đồng đã chốt trước khi chạy.
+Xem [đặc tả #3](../specs/S1-03-authentication.md) và chạy `dotnet test SmartPocket.slnx --configuration Release --filter FullyQualifiedName~AccountTests` để kiểm tra tự động.
 
 ## Chuẩn bị
 
 1. Dùng SQLite riêng cho lần kiểm thử. Kiểm tra đường dẫn kết nối trước khi áp dụng migration. Chạy một lần với DB mới và một lần với bản sao DB thử nghiệm đã có migration của #2.
-2. Chạy ứng dụng theo [README](../../README.md). Mở hai hồ sơ trình duyệt độc lập A và B cùng trỏ tới ứng dụng. Dùng tên giả khác nhau và mật khẩu thử nghiệm riêng cho từng tài khoản.
+2. Chạy ứng dụng theo [README](../../README.md). Mở hai hồ sơ trình duyệt độc lập A và B cùng trỏ tới ứng dụng. Dùng tên giả khác nhau và mật khẩu thử nghiệm riêng cho từng tài khoản. Mật khẩu cần ít nhất 6 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.
 3. Trong công cụ Network, bật giữ lịch sử để xem mã phản hồi trước khi trình duyệt chuyển hướng. Kiểm tra giao diện trên desktop và ở chiều rộng 375px.
 
 ## Các trường hợp cần kiểm tra
@@ -21,5 +21,15 @@ Các bước dưới đây dựa trên [thiết kế đề xuất](../specs/S1-0
 | TC-T003-07 · AC03 | Gửi POST đăng ký và đăng nhập từ phiên khách thiếu token. | HTTP 400, không tạo tài khoản hoặc phiên. |
 
 ## Minh chứng
+
+Kiểm tra local ngày 26/12/2026 với .NET 10 và SQLite riêng. Build Release có 0 lỗi, 0 cảnh báo. 19/19 test pass, gồm 9 trường hợp trong `AccountTests` và 10 test nền tảng. Migration chạy trên DB mới và DB có `InitialCreate`. Chrome kiểm tra bản publish ở 375px và 1280px qua đăng ký, đăng xuất, đăng nhập lại và trang tài khoản. Log TRX và ảnh lưu local trong `tests/SmartPocket.Tests/TestResults/`.
+
+| Mã | Kiểm thử tự động |
+| --- | --- |
+| TC-T003-01 | `Profile_AnonymousVisitor_RedirectsToLogin` |
+| TC-T003-02, 03, 05 | `Registration_TwoAccounts_UsesSeparateIdentitiesAndRejectsDuplicates` |
+| TC-T003-04 | `Login_AfterRestart_RejectsWrongPasswordAndReturnsToLocalPage` |
+| TC-T003-06 | `Logout_InvalidToken_LeavesSessionActive` |
+| TC-T003-07 | `AccountPost_MissingToken_ReturnsBadRequest` |
 
 Ghi mã test, môi trường, kết quả, lỗi và link log vào Project Plan. Kiểm tra ảnh và log trước khi đính kèm để loại mật khẩu, hash, cookie, token và dữ liệu cá nhân. Chỉ đánh dấu Pass sau khi chạy từng trường hợp.

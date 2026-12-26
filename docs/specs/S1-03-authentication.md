@@ -2,9 +2,9 @@
 
 [Issue #3](https://github.com/phamdungx1303-dev/SmartPocket/issues/3) · Sprint 1 · Phạm Anh Dũng · Review Đặng Quang Anh
 
-## Điều kiện triển khai
+## Nền tảng
 
-Sau khi [#2](https://github.com/phamdungx1303-dev/SmartPocket/issues/2) tích hợp vào `develop`, kiểm tra phiên bản EF Core, cấu hình SQLite, `ApplicationDbContext`, migration ban đầu và cách tạo DB kiểm thử. Thống nhất với người phụ trách #2 cách mở rộng context và thứ tự migration trước khi sửa schema.
+[#2](https://github.com/phamdungx1303-dev/SmartPocket/issues/2) đã tích hợp vào `develop` qua PR #17. Dùng EF Core SQLite 10.0.16 và `SqliteTestDatabase` để kiểm tra trên database riêng.
 
 ## Tiêu chí chấp nhận
 
@@ -33,4 +33,4 @@ Ngoài phạm vi gồm OTP, xác minh email, OAuth và quyền trên từng danh
 
 ## Kiểm thử
 
-Chạy [hướng dẫn kiểm thử hai tài khoản](../runbooks/S1-03-authentication.md) sau khi triển khai.
+Xem [hướng dẫn kiểm thử hai tài khoản](../runbooks/S1-03-authentication.md) để đối chiếu từng tiêu chí với test và kết quả local.
