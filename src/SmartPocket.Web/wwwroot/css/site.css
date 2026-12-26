@@ -19,3 +19,16 @@ h1 { font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1.14; letter-spacing: -.0
 .site-footer { padding: 22px 0; border-top: 1px solid var(--border); color: #566a61; font-size: .85rem; }
 :focus-visible { outline: 3px solid #b38b39; outline-offset: 3px; }
 
+.header-inner, .account-nav { flex-wrap: wrap; }
+.header-inner { padding-block: 12px; gap: 8px; }
+.account-nav { display: flex; align-items: center; gap: 16px; }
+.account-nav button { border: 0; padding: 0; background: transparent; font: inherit; font-weight: 600; cursor: pointer; }
+.account-panel { max-width: 440px; margin: clamp(24px, 6vw, 64px) auto; overflow-wrap: anywhere; }
+.account-panel h1 { font-size: 1.75rem; }
+.account-panel label { display: block; margin-top: 16px; font-weight: 600; }
+.account-panel input { width: 100%; padding: 10px 12px; border: 1px solid #49625c; border-radius: 8px; font: inherit; }
+.account-panel .status-link { width: 100%; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+.account-panel .field-validation-error, .account-panel .validation-summary-errors { color: #b42337; }
+.account-panel .validation-summary-valid { display: none; }
+.account-panel :focus-visible, .account-nav :focus-visible { outline-color: #176cc0; }
+

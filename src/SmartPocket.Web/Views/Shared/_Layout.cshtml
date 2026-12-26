@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - SmartPocket</title>
+    <link rel="icon" href="data:," />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap-grid.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
@@ -11,7 +12,21 @@
     <header class="site-header">
         <div class="container header-inner">
             <a class="brand" asp-controller="Home" asp-action="Index">Smart<span>Pocket</span></a>
-            <a class="nav-link" asp-controller="Home" asp-action="Index">Trang chủ</a>
+            <nav class="account-nav" aria-label="Điều hướng chính">
+                <a class="nav-link" asp-controller="Home" asp-action="Index">Trang chủ</a>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <a class="nav-link" asp-controller="Account" asp-action="Profile">Tài khoản</a>
+                    <form asp-controller="Account" asp-action="Logout" method="post">
+                        <button class="nav-link" type="submit">Đăng xuất</button>
+                    </form>
+                }
+                else
+                {
+                    <a class="nav-link" asp-controller="Account" asp-action="Login">Đăng nhập</a>
+                    <a class="nav-link" asp-controller="Account" asp-action="Register">Đăng ký</a>
+                }
+            </nav>
         </div>
     </header>
     <main class="container">

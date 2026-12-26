@@ -1,0 +1,22 @@
+@model RegisterViewModel
+@{ ViewData["Title"] = "Đăng ký"; }
+
+<section class="panel account-panel">
+    <h1>Đăng ký</h1>
+    <form asp-action="Register" method="post">
+        <div asp-validation-summary="ModelOnly" role="alert"></div>
+        <input asp-for="ReturnUrl" type="hidden" />
+        <label asp-for="UserName"></label>
+        <input asp-for="UserName" autocomplete="username" required />
+        <span asp-validation-for="UserName"></span>
+        <label asp-for="Password"></label>
+        <input asp-for="Password" autocomplete="new-password" required />
+        <span asp-validation-for="Password"></span>
+        <p>Ít nhất 6 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.</p>
+        <label asp-for="ConfirmPassword"></label>
+        <input asp-for="ConfirmPassword" autocomplete="new-password" required />
+        <span asp-validation-for="ConfirmPassword"></span>
+        <button class="status-link" type="submit">Đăng ký</button>
+    </form>
+    <p>Đã có tài khoản? <a class="nav-link" asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">Đăng nhập</a></p>
+</section>
