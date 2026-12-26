@@ -15,6 +15,30 @@ public sealed class TransactionsController(
     ITransactionService transactions) : Controller
 {
     [HttpGet]
+    public async Task<IActionResult> History(
+        [FromQuery] HistoryViewModel model, CancellationToken cancellationToken)
+    {
+        var userId = users.GetUserId(User);
+        if (userId is null)
+        {
+            await signIn.SignOutAsync();
+            return Challenge();
+        }
+
+        model.Categories = await categories.GetUserCategoriesAsync(userId, cancellationToken: cancellationToken);
+        if (model.CategoryId.HasValue && !model.Categories.Any(c => c.Id == model.CategoryId))
+            ModelState.AddModelError(nameof(model.CategoryId), "Danh mục không hợp lệ.");
+
+        if (ModelState.IsValid)
+        {
+            model.Transactions = await transactions.GetHistoryAsync(
+                userId, model.FromDate, model.ToDate, model.CategoryId, cancellationToken);
+        }
+
+        return View(model);
+    }
+
+    [HttpGet]
     public async Task<IActionResult> CreateExpense(CancellationToken cancellationToken)
     {
         var userId = users.GetUserId(User);
