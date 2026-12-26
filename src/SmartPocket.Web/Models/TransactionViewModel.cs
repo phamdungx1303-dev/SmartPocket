@@ -42,3 +42,7 @@ public sealed class TransactionViewModel : IValidatableObject
         AmountVnd = amount;
     }
 }
+
+public sealed record IncomeReceiptViewModel(
+    Transaction Transaction,
+    MonthlyTotalsDto MonthlyTotals);

@@ -1,0 +1,37 @@
+@model IncomeReceiptViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Khoản thu đã lưu";
+    var viCulture = CultureInfo.GetCultureInfo("vi-VN");
+    var monthLabel = $"{Model.MonthlyTotals.Month:00}/{Model.MonthlyTotals.Year}";
+    string FormatVnd(decimal value) => value.ToString("#,##0.############################", viCulture) + " ₫";
+}
+
+<section class="expense-panel">
+    <h1>Đã lưu khoản thu</h1>
+    <p class="income-total">+@FormatVnd(Model.Transaction.Amount)</p>
+    <dl>
+        <div><dt>Danh mục</dt><dd>@Model.Transaction.Category.Name</dd></div>
+        <div><dt>Ngày giao dịch</dt><dd>@Model.Transaction.OccurredOn.ToString("dd/MM/yyyy")</dd></div>
+        @if (!string.IsNullOrWhiteSpace(Model.Transaction.Note))
+        {
+            <div><dt>Ghi chú</dt><dd class="expense-note">@Model.Transaction.Note</dd></div>
+        }
+    </dl>
+
+    <section class="monthly-summary" aria-label="Tổng hợp tháng @monthLabel">
+        <h2>Tổng hợp tháng @monthLabel</h2>
+        <div class="monthly-summary-grid">
+            <div class="monthly-summary-card">
+                <span class="monthly-summary-label">Tổng thu tháng @monthLabel</span>
+                <strong class="monthly-summary-value monthly-income" data-testid="monthly-income-total">@FormatVnd(Model.MonthlyTotals.TotalIncome)</strong>
+            </div>
+            <div class="monthly-summary-card">
+                <span class="monthly-summary-label">Tổng chi tháng @monthLabel</span>
+                <strong class="monthly-summary-value monthly-expense" data-testid="monthly-expense-total">@FormatVnd(Model.MonthlyTotals.TotalExpense)</strong>
+            </div>
+        </div>
+    </section>
+
+    <a class="status-link" asp-action="CreateIncome">Ghi khoản thu mới</a>
+</section>
