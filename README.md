@@ -4,7 +4,7 @@ SmartPocket is a personal finance management web application for students, built
 
 ## Sprint 1 foundation (S1-01, S1-02, S1-03)
 
-SmartPocket uses ASP.NET Core MVC, EF Core SQLite and ASP.NET Core Identity. The `/health` endpoint checks application liveness. Categories and transactions are planned separately.
+SmartPocket uses ASP.NET Core MVC, EF Core SQLite and ASP.NET Core Identity. The `/health` endpoint checks application liveness.
 
 ## Prerequisites
 
@@ -40,6 +40,10 @@ Apply the migrations before registering an account. `AddIdentity` follows `Initi
 Open `/Account/Register` to create a test account and `/Account/Login` to sign in. See the [two-account test guide](docs/runbooks/S1-03-authentication.md).
 
 ## Project structure
+
+After applying migrations, sign in, create an expense category under `/Categories` and open `/Transactions/CreateExpense`. Enter VND as `45000` or `45.000`. See [US01](docs/specs/US01-expense.md) for verification steps.
+
+The `AddTransactions` migration follows `AddCategories` and rebuilds the SQLite category table to add a composite key. Back up the database before upgrading. Rolling back to `AddCategories` removes all transactions.
 
 - `src/SmartPocket.Web/`: ASP.NET Core MVC, shared Razor layout (locally bundled Bootstrap grid CSS), `Data/` (`ApplicationDbContext` and DI extensions), and `Migrations/`.
 - `tests/SmartPocket.Tests/`: xUnit unit tests and isolated SQLite integration tests (`Data/`).
