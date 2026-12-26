@@ -1,5 +1,7 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using SmartPocket.Web.Models;
 
 namespace SmartPocket.Tests;
@@ -32,6 +34,31 @@ public class ExpenseTests : AuthenticatedWebTests
             fields["CategoryId"] = categoryId.Value.ToString();
 
         return await client.PostAsync(Path, new FormUrlEncodedContent(fields));
+    }
+
+    [Fact]
+    public async Task Migration_UpgradesExistingCategoriesAndPreservesExactAmounts()
+    {
+        await using var context = _database.CreateContext();
+        await context.GetService<IMigrator>().MigrateAsync("AddCategories");
+        using var client = CreateClient();
+        var userId = await RegisterAndSignInAsync(client, "student");
+        var categoryId = await AddCategoryAsync(client, "Food", TransactionType.Expense);
+        await context.Database.MigrateAsync();
+        Assert.Empty(await context.Database.GetPendingMigrationsAsync());
+        var entry = new Transaction
+        {
+            CategoryId = categoryId,
+            UserId = userId,
+            Type = TransactionType.Expense,
+            Amount = 45000m,
+            OccurredOn = new DateOnly(2026, 12, 24)
+        };
+        context.Transactions.Add(entry);
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+        Assert.Equal(45000m, await context.Transactions.SumAsync(t => t.Amount));
+        Assert.Equal("Food", await context.Transactions.Select(t => t.Category.Name).SingleAsync());
     }
 
     [Fact]

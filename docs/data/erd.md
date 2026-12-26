@@ -60,7 +60,7 @@ erDiagram
 
 Ràng buộc:
 - Category unique (UserId, Type, Name); chuẩn hóa tên/collation và preset chốt trước US05.
-- Transaction category cùng owner và Type, >0; index (UserId, OccurredOn).
+- Transaction tham chiếu Category qua (CategoryId, UserId, Type) → (Id, UserId, Type), Amount >0, index (UserId, OccurredOn).
 - Budget unique (UserId, CategoryId, MonthStart); category Expense; limit >0.
 - Deposit cùng owner với goal, unique request key theo owner (đề xuất); atomic validate/insert.
 - Không cascade xóa Category/Goal có dữ liệu nếu chưa có đặc tả. Dùng restriction hoặc quyết định có review.

@@ -22,8 +22,8 @@ POST form thu chi chỉ Expense; category thuộc user loại Expense, Amount >0
 
 ### Điều kiện bắt đầu T009–T012
 
-- [#2](https://github.com/phamdungx1303-dev/SmartPocket/issues/2) và [#3](https://github.com/phamdungx1303-dev/SmartPocket/issues/3) đã tích hợp SQLite và Identity qua PR #17 và #18. Chờ [#5](https://github.com/phamdungx1303-dev/SmartPocket/issues/5) vào `develop` để dùng Category thực tế.
-- Dũng và Quang Anh cần thống nhất kiểu `Category.Type` với `TransactionType`, cách ràng buộc khóa ngoại theo chủ sở hữu và thứ tự migration. Chốt cách lưu và tổng hợp VND bằng `decimal` trên SQLite cùng quy tắc ngày lịch trước khi tạo schema.
+- [#2](https://github.com/phamdungx1303-dev/SmartPocket/issues/2), [#3](https://github.com/phamdungx1303-dev/SmartPocket/issues/3) và [#5](https://github.com/phamdungx1303-dev/SmartPocket/issues/5) đã tích hợp qua PR #17, #18 và #19.
+- `AddTransactions` nối sau `AddCategories`. Dùng `TransactionType` của US05, khóa ngoại `(CategoryId, UserId, Type)` và chỉ mục `(UserId, OccurredOn)`. Lưu tiền bằng `decimal` theo mapping SQLite của EF Core, ngày bằng `DateOnly`. Nhóm review schema và migration trong PR.
 - T009 chia sẻ model và validator với US02. T010 dùng danh mục chi của tài khoản hiện tại. T011 dùng danh sách danh mục từ US05. T012 kiểm tra cả hai tài khoản trên SQLite độc lập.
 
 ### Đề xuất luồng nhập khoản chi
