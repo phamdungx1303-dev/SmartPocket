@@ -58,15 +58,15 @@ public sealed class BudgetsIndexViewModel
     public required int Year { get; init; }
     public required int Month { get; init; }
     public required BudgetFormViewModel Form { get; init; }
-    public required IReadOnlyList<CategoryOptionDto> ExpenseCategories { get; init; }
-    public required IReadOnlyList<BudgetItemDto> Budgets { get; init; }
+    public required IReadOnlyList<BudgetProgressItemDto> Progress { get; init; }
     public string? SuccessMessage { get; init; }
     public string? PeriodError { get; init; }
     public bool IsEditing { get; init; }
 
     public string MonthLabel => $"{Month:D2}/{Year:D4}";
+    public int BudgetCount => Progress.Count(item => item.HasBudget);
     public string FormattedTotalLimitAmount =>
-        VndAmountParser.FormatExactSum(Budgets.Select(b => b.LimitAmount));
+        VndAmountParser.FormatExactSum(Progress.Select(item => item.LimitAmount ?? 0m));
 
     public bool HasPreviousMonth => !(Year == 1 && Month == 1);
     public bool HasNextMonth => !(Year == 9999 && Month == 12);
