@@ -6,7 +6,7 @@
 | --- | ---: | --- | --- | --- | --- |
 | 2 | 6 | Must | Phạm Anh Dũng | US01, US02, US05 | R1.0 |
 
-Issue: Tạo khi Sprint được chuẩn bị; không giả định số Issue.
+Issue [#24](https://github.com/phamdungx1303-dev/SmartPocket/issues/24) · T017–T020
 
 ## User Story
 Là sinh viên, tôi muốn lọc lịch sử theo khoảng ngày và danh mục để xem lại thu chi.
@@ -17,7 +17,9 @@ Là sinh viên, tôi muốn lọc lịch sử theo khoảng ngày và danh mục
 - [ ] AC03. Ngày đảo ngược báo lỗi, kết quả rỗng có thông báo.
 
 ## Thiết kế kỹ thuật
-Query theo owner, range inclusive, category, newest first; AsNoTracking; tải dữ liệu vừa đủ.
+GET `/Transactions/History` yêu cầu đăng nhập. Các tham số `FromDate`, `ToDate` (yyyy-MM-dd) và `CategoryId` đều tùy chọn. Khi có nhiều điều kiện, giao dịch phải thỏa tất cả. Cả hai ngày biên đều được tính. Ngày không hợp lệ, khoảng đảo ngược hoặc danh mục ngoài quyền hiển thị lỗi tại trường tương ứng.
+
+Truy vấn chỉ đọc theo UserId từ principal, dùng `AsNoTracking` và lấy ngày, loại, tên danh mục, số tiền và ghi chú. Sắp xếp ngày giảm dần, rồi ID giảm dần cho các giao dịch cùng ngày. Không thay đổi schema.
 
 Dữ liệu và ràng buộc: [ERD](../data/erd.md), [data dictionary](../data/dictionary.md). MVC/Razor; route/action cụ thể là contract của PR thực thi, không tuyên bố endpoint đã tồn tại. Tất cả truy cập dữ liệu theo UserId xác định server; thay đổi dữ liệu có CSRF. Xem [kiến trúc](../architecture/system.md).
 
