@@ -1,0 +1,168 @@
+using Microsoft.EntityFrameworkCore;
+using SmartPocket.Web.Data;
+using SmartPocket.Web.Models;
+
+namespace SmartPocket.Web.Services;
+
+public sealed record BudgetItemDto(
+    int Id,
+    int CategoryId,
+    string CategoryName,
+    string CategoryIcon,
+    string CategoryColor,
+    DateOnly MonthStart,
+    decimal LimitAmount);
+
+public sealed record UpsertBudgetInput(
+    int CategoryId,
+    int Year,
+    int Month,
+    decimal LimitAmount);
+
+public sealed record BudgetUpsertResult(
+    bool Succeeded,
+    Budget? Budget,
+    bool IsUpdated,
+    string? Field,
+    string? ErrorMessage)
+{
+    public static BudgetUpsertResult Created(Budget budget) =>
+        new(true, budget, false, null, null);
+
+    public static BudgetUpsertResult Updated(Budget budget) =>
+        new(true, budget, true, null, null);
+
+    public static BudgetUpsertResult Failure(string field, string message) =>
+        new(false, null, false, field, message);
+}
+
+public interface IBudgetService
+{
+    Task<IReadOnlyList<BudgetItemDto>> GetMonthlyBudgetsAsync(
+        string userId,
+        int year,
+        int month,
+        CancellationToken cancellationToken = default);
+
+    Task<BudgetUpsertResult> UpsertAsync(
+        string userId,
+        UpsertBudgetInput input,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed class BudgetService(
+    ApplicationDbContext database,
+    ICategoryService categories) : IBudgetService
+{
+    public async Task<IReadOnlyList<BudgetItemDto>> GetMonthlyBudgetsAsync(
+        string userId,
+        int year,
+        int month,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(userId) || year is < 1 or > 9999 || month is < 1 or > 12)
+        {
+            return [];
+        }
+
+        var monthStart = new DateOnly(year, month, 1);
+
+        return await database.Budgets
+            .AsNoTracking()
+            .Where(b => b.UserId == userId && b.MonthStart == monthStart)
+            .OrderBy(b => b.Category.Name)
+            .ThenBy(b => b.Id)
+            .Select(b => new BudgetItemDto(
+                b.Id,
+                b.CategoryId,
+                b.Category.Name,
+                b.Category.Icon,
+                b.Category.Color,
+                b.MonthStart,
+                b.LimitAmount))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<BudgetUpsertResult> UpsertAsync(
+        string userId,
+        UpsertBudgetInput input,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return BudgetUpsertResult.Failure("CategoryId", "Danh mục chi không hợp lệ.");
+        }
+
+        if (input.Year is < 1 or > 9999)
+        {
+            return BudgetUpsertResult.Failure("Year", "Năm phải từ 1 đến 9999.");
+        }
+
+        if (input.Month is < 1 or > 12)
+        {
+            return BudgetUpsertResult.Failure("Month", "Tháng phải từ 1 đến 12.");
+        }
+
+        if (input.LimitAmount <= 0m)
+        {
+            return BudgetUpsertResult.Failure("LimitAmount", "Hạn mức phải lớn hơn 0 VND. Ví dụ 1.000.000.");
+        }
+
+        var category = await categories.GetOwnedCategoryAsync(
+            userId, input.CategoryId, TransactionType.Expense, cancellationToken);
+        if (category is null)
+        {
+            return BudgetUpsertResult.Failure("CategoryId", "Danh mục chi không hợp lệ.");
+        }
+
+        var monthStart = new DateOnly(input.Year, input.Month, 1);
+        var existing = await database.Budgets
+            .SingleOrDefaultAsync(
+                b => b.UserId == userId && b.CategoryId == category.Id && b.MonthStart == monthStart,
+                cancellationToken);
+
+        if (existing is not null)
+        {
+            existing.LimitAmount = input.LimitAmount;
+            existing.CategoryType = TransactionType.Expense;
+            await database.SaveChangesAsync(cancellationToken);
+            return BudgetUpsertResult.Updated(existing);
+        }
+
+        var budget = new Budget
+        {
+            UserId = userId,
+            CategoryId = category.Id,
+            CategoryType = TransactionType.Expense,
+            MonthStart = monthStart,
+            LimitAmount = input.LimitAmount
+        };
+
+        database.Budgets.Add(budget);
+
+        try
+        {
+            await database.SaveChangesAsync(cancellationToken);
+            return BudgetUpsertResult.Created(budget);
+        }
+        catch (DbUpdateException)
+        {
+            database.Entry(budget).State = EntityState.Detached;
+
+            var concurrent = await database.Budgets
+                .SingleOrDefaultAsync(
+                    b => b.UserId == userId && b.CategoryId == category.Id && b.MonthStart == monthStart,
+                    cancellationToken);
+
+            if (concurrent is not null)
+            {
+                concurrent.LimitAmount = input.LimitAmount;
+                concurrent.CategoryType = TransactionType.Expense;
+                await database.SaveChangesAsync(cancellationToken);
+                return BudgetUpsertResult.Updated(concurrent);
+            }
+
+            return BudgetUpsertResult.Failure(string.Empty, "Không thể lưu hạn mức lúc này. Vui lòng thử lại.");
+        }
+    }
+}
