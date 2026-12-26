@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -36,6 +37,79 @@ public sealed class TransactionsController(
         }
 
         return View(model);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Edit([FromRoute] int id, CancellationToken cancellationToken)
+    {
+        if (users.GetUserId(User) is not { } userId)
+            return Challenge();
+
+        var entry = await transactions.GetOwnedTransactionAsync(userId, id, cancellationToken: cancellationToken);
+        if (entry is null)
+            return NotFound();
+
+        var model = new TransactionViewModel
+        {
+            Amount = entry.Amount.ToString("#,##0.############################", CultureInfo.GetCultureInfo("vi-VN")),
+            OccurredOn = entry.OccurredOn,
+            CategoryId = entry.CategoryId,
+            Note = entry.Note
+        };
+        return await FormViewAsync(nameof(Edit), model, userId, entry.Type, cancellationToken);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Edit(
+        [FromRoute] int id, [FromForm] TransactionViewModel model, CancellationToken cancellationToken)
+    {
+        if (users.GetUserId(User) is not { } userId)
+            return Challenge();
+
+        var entry = await transactions.GetOwnedTransactionAsync(userId, id, cancellationToken: cancellationToken);
+        if (entry is null)
+            return NotFound();
+
+        if (!ModelState.IsValid)
+            return await FormViewAsync(nameof(Edit), model, userId, entry.Type, cancellationToken);
+
+        var input = new CreateTransactionInput(
+            model.AmountVnd, model.OccurredOn!.Value, model.CategoryId!.Value, model.Note);
+        if (!await transactions.UpdateAsync(userId, id, input, cancellationToken))
+        {
+            ModelState.AddModelError(nameof(model.CategoryId), "Danh mục không hợp lệ.");
+            return await FormViewAsync(nameof(Edit), model, userId, entry.Type, cancellationToken);
+        }
+
+        TempData["TransactionSuccess"] = "Đã cập nhật giao dịch.";
+        return RedirectToAction(nameof(History));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Delete([FromRoute] int id, CancellationToken cancellationToken)
+    {
+        if (users.GetUserId(User) is not { } userId)
+            return Challenge();
+
+        var entry = await transactions.GetOwnedTransactionAsync(userId, id, cancellationToken: cancellationToken);
+        return entry is null ? NotFound() : View(entry);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Delete(
+        [FromRoute] int id, [FromForm] bool confirm, CancellationToken cancellationToken)
+    {
+        if (users.GetUserId(User) is not { } userId)
+            return Challenge();
+
+        if (!confirm || !ModelState.IsValid)
+            return BadRequest();
+
+        if (!await transactions.DeleteAsync(userId, id, cancellationToken))
+            return NotFound();
+
+        TempData["TransactionSuccess"] = "Đã xóa giao dịch.";
+        return RedirectToAction(nameof(History));
     }
 
     [HttpGet]
@@ -165,6 +239,7 @@ public sealed class TransactionsController(
         CancellationToken cancellationToken)
     {
         model.SetCategories(await categories.GetDropdownOptionsAsync(userId, type, cancellationToken));
+        model.Type = type;
         return View(viewName, model);
     }
 }

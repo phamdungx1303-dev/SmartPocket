@@ -21,11 +21,11 @@ ID + owner kiểm tra server cho edit/delete; valid data, POST CSRF; cập nhậ
 
 ### Chuẩn bị triển khai
 
-US03 đã tích hợp qua PR #30. Bản `develop` tại `7758634` đạt 105/105 test khi kiểm tra ngày 26/12/2026. Trước T031, đối chiếu kết quả nghiệm thu PO trong [Sprint 2 Review](../process/sprint-2-review.md).
+US03 đã tích hợp qua PR #30. Bản `develop` tại `7758634` đạt 105/105 test khi kiểm tra ngày 26/12/2026. PO Phạm Anh Dũng đã xác nhận nghiệm thu Sprint 2 trước khi bắt đầu T031.
 
 | Công việc | Phương án đề xuất | Kiểm tra |
 | --- | --- | --- |
-| T031 | Từ lịch sử, mở `GET /Transactions/Edit/{id}` hoặc `GET /Transactions/Delete/{id}` để xem giao dịch. Kiểm tra chủ sở hữu ở cả GET và POST. Chỉ POST có token hợp lệ mới thay đổi dữ liệu. | TC-US04-02, khách chưa đăng nhập, ID sai và POST thiếu token. |
+| T031 | Từ lịch sử, mở `GET /Transactions/Edit/{id}` hoặc `GET /Transactions/Delete/{id}` để xem giao dịch. Kiểm tra chủ sở hữu ở cả GET và POST. POST cùng đường dẫn cần token hợp lệ, xóa cần thêm `confirm=true`. Khi thành công, chuyển hướng về lịch sử. | TC-US04-02, khách chưa đăng nhập, ID sai và POST thiếu token. |
 | T032 | Dùng lại form số tiền, ngày, danh mục và ghi chú. Giữ loại giao dịch theo bản ghi. Trang xác nhận xóa hiển thị thông tin khoản cần xóa. Hủy quay về lịch sử. | TC-US04-01, dữ liệu sai, danh mục sai loại, màn hình 375px và desktop. |
 | T033 | Sau mỗi thao tác, tải lại lịch sử, tổng tháng và tiến độ ngân sách. Kiểm tra cả tháng cũ và tháng mới khi đổi ngày. | TC-US04-01, TC-US04-02, đối chiếu dữ liệu SQLite của hai tài khoản. |
 
