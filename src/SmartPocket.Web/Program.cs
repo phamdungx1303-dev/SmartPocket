@@ -1,7 +1,10 @@
+using SmartPocket.Web.Data;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddSmartPocketDatabase(builder.Configuration);
 
 var app = builder.Build();
 
