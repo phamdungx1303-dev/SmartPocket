@@ -38,6 +38,7 @@ erDiagram
         int Id PK
         string UserId FK
         int CategoryId FK
+        string CategoryType "Expense"
         date MonthStart
         decimal LimitAmount
     }
@@ -61,7 +62,7 @@ erDiagram
 Ràng buộc:
 - Category unique (UserId, Type, Name); chuẩn hóa tên/collation và preset chốt trước US05.
 - Transaction tham chiếu Category qua (CategoryId, UserId, Type) → (Id, UserId, Type), Amount >0, index (UserId, OccurredOn).
-- Budget unique (UserId, CategoryId, MonthStart); category Expense; limit >0.
+- Budget (triển khai ở US06 / migration `AddBudgets`): `CategoryType` cố định `'Expense'` (CHECK `CK_Budgets_CategoryType`: `CategoryType = 'Expense'`), composite FK `(CategoryId, UserId, CategoryType)` → `Categories(Id, UserId, Type)` (`ON DELETE RESTRICT`, tái sử dụng `AK_Categories_Id_UserId_Type`), `MonthStart` chuẩn hóa ngày 1 (`CK_Budgets_MonthStart`: `substr(MonthStart, 9, 2) = '01'`), `LimitAmount > 0` (`CK_Budgets_LimitAmount`: `CAST(LimitAmount AS NUMERIC) > 0`), unique index `IX_Budgets_UserId_CategoryId_MonthStart` trên `(UserId, CategoryId, MonthStart)`.
 - Deposit cùng owner với goal, unique request key theo owner (đề xuất); atomic validate/insert.
 - Không cascade xóa Category/Goal có dữ liệu nếu chưa có đặc tả. Dùng restriction hoặc quyết định có review.
 - Chọn mapping decimal phù hợp EF Core SQLite; kiểm thử số tiền VND và tổng hợp thực tế. Không chuyển float/double.

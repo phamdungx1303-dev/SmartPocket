@@ -13,8 +13,9 @@
 | Transaction | Amount | decimal / yes | VND > 0, validate server |
 | Transaction | OccurredOn | date / yes | ngày lịch, phạm vi hợp lệ |
 | Transaction | Note | string / no | encode HTML, escape CSV |
-| Budget | Id, UserId, CategoryId | int, string, int / yes | Category Expense cùng owner |
-| Budget | MonthStart, LimitAmount | date, decimal / yes | ngày 1 tháng; limit > 0; unique tổ hợp |
+| Budget | Id, UserId, CategoryId | int, string, int / yes | PK, FK `AspNetUsers.Id` (`Restrict`); composite FK `(CategoryId, UserId, CategoryType)` → `Categories(Id, UserId, Type)` (`Restrict`) |
+| Budget | CategoryType | enum / yes | lưu `TEXT` max 16, cố định `'Expense'` (`CK_Budgets_CategoryType`) |
+| Budget | MonthStart, LimitAmount | date, decimal / yes | SQLite `TEXT`; `MonthStart` ngày 1 (`CK_Budgets_MonthStart`: `substr(MonthStart, 9, 2) = '01'`); `LimitAmount > 0` (`CK_Budgets_LimitAmount`); unique `IX_Budgets_UserId_CategoryId_MonthStart` |
 | SavingsGoal | Id, UserId | int, string / yes | PK/FK owner |
 | SavingsGoal | Name, TargetAmount, Deadline | string, decimal, date / yes | tên bắt buộc, target >0, deadline không trước hôm nay |
 | SavingsDeposit | Id, UserId, SavingsGoalId | int, string, int / yes | cùng owner |
