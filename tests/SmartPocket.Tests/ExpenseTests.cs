@@ -37,6 +37,112 @@ public class ExpenseTests : AuthenticatedWebTests
     }
 
     [Fact]
+    public async Task CreateExpense_ValidEntry_SavesOnceAndSurvivesReload()
+    {
+        using var client = CreateClient();
+        var userId = await RegisterAndSignInAsync(client, "student");
+        var category = await AddCategoryAsync(client, "Food", TransactionType.Expense);
+        await AddCategoryAsync(client, "Salary", TransactionType.Income);
+        Assert.DoesNotContain("Salary", await client.GetStringAsync(Path));
+
+        using var response = await SubmitAsync(client, category, "45.000", "Lunch");
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var url = response.Headers.Location!;
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync(url));
+        Assert.Contains("Đã lưu khoản chi", html);
+        Assert.Contains("45.000", html);
+        Assert.Contains("Lunch", html);
+        Assert.Contains("Food", html);
+        var reloaded = WebUtility.HtmlDecode(await client.GetStringAsync(url));
+        Assert.Contains("45.000", reloaded);
+        Assert.Contains("Lunch", reloaded);
+        Assert.Contains("Food", reloaded);
+        Assert.Contains("24/12/2026", reloaded);
+
+        await using var context = _database.CreateContext();
+        var entry = await context.Transactions.SingleAsync();
+        Assert.Equal(userId, entry.UserId);
+        Assert.Equal(TransactionType.Expense, entry.Type);
+        Assert.Equal(category, entry.CategoryId);
+        Assert.Equal(45000m, entry.Amount);
+        Assert.Equal(new DateOnly(2026, 12, 24), entry.OccurredOn);
+        Assert.Equal("Lunch", entry.Note);
+    }
+
+    [Theory]
+    [InlineData("0", true, "2026-12-24", "Amount")]
+    [InlineData("-15000", true, "2026-12-24", "Amount")]
+    [InlineData("abc", true, "2026-12-24", "Amount")]
+    [InlineData("", true, "2026-12-24", "Amount")]
+    [InlineData("45000", false, "2026-12-24", "CategoryId")]
+    [InlineData("45000", true, "2026-02-30", "OccurredOn")]
+    [InlineData("45000", true, "", "OccurredOn")]
+    public async Task CreateExpense_InvalidInput_ShowsFieldErrorWithoutWriting(
+        string amount, bool includeCategory, string date, string field)
+    {
+        using var client = CreateClient();
+        await RegisterAndSignInAsync(client, "student");
+        var category = await AddCategoryAsync(client, "Food", TransactionType.Expense);
+        using var response = await SubmitAsync(client, includeCategory ? category : null, amount, date: date);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains($"field-validation-error\" data-valmsg-for=\"{field}\"", html);
+        if (field == "Amount")
+        {
+            Assert.Contains("2026-12-24", html);
+            Assert.Contains("selected=\"selected\"", html);
+        }
+        await using var context = _database.CreateContext();
+        Assert.Empty(await context.Transactions.ToListAsync());
+    }
+
+    [Fact]
+    public async Task CreateExpense_NoteIsEncodedAndOptional()
+    {
+        using var client = CreateClient();
+        await RegisterAndSignInAsync(client, "student");
+        var category = await AddCategoryAsync(client, "Food", TransactionType.Expense);
+        const string note = "<script>alert(1)</script> Bún chả";
+        using var first = await SubmitAsync(client, category, "35000", note);
+        using var second = await SubmitAsync(client, category, "20000");
+        Assert.Equal(HttpStatusCode.Redirect, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, second.StatusCode);
+        var html = await client.GetStringAsync(first.Headers.Location!);
+        Assert.DoesNotContain("<script>alert(1)</script>", html);
+        Assert.Contains(note, WebUtility.HtmlDecode(html));
+        await using var context = _database.CreateContext();
+        Assert.Equal(2, await context.Transactions.CountAsync());
+        Assert.Equal(55000m, await context.Transactions.SumAsync(t => t.Amount));
+        Assert.Null((await context.Transactions.SingleAsync(t => t.Amount == 20000m)).Note);
+    }
+
+    [Fact]
+    public async Task CreateExpense_RejectsForeignMissingAndIncomeCategoriesAndHidesOtherUsersReceipt()
+    {
+        using var a = CreateClient();
+        using var b = CreateClient();
+        await RegisterAndSignInAsync(a, "studentA");
+        await RegisterAndSignInAsync(b, "studentB");
+        await AddCategoryAsync(a, "Food", TransactionType.Expense);
+        var income = await AddCategoryAsync(a, "Salary", TransactionType.Income);
+        var foreign = await AddCategoryAsync(b, "Private", TransactionType.Expense);
+        foreach (var id in new[] { foreign, 99999, income })
+        {
+            using var rejected = await SubmitAsync(a, id, "45000");
+            Assert.Equal(HttpStatusCode.OK, rejected.StatusCode);
+            var html = WebUtility.HtmlDecode(await rejected.Content.ReadAsStringAsync());
+            Assert.Contains("Danh mục chi không hợp lệ", html);
+            Assert.DoesNotContain("Private", html);
+        }
+        await using var context = _database.CreateContext();
+        Assert.Empty(await context.Transactions.ToListAsync());
+        using var saved = await SubmitAsync(b, foreign, "45000");
+        Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        using var forbidden = await a.GetAsync(saved.Headers.Location!);
+        Assert.Equal(HttpStatusCode.NotFound, forbidden.StatusCode);
+    }
+
+    [Fact]
     public async Task Migration_UpgradesExistingCategoriesAndPreservesExactAmounts()
     {
         await using var context = _database.CreateContext();
