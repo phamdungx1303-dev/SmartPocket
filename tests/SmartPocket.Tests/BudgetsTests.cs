@@ -110,6 +110,60 @@ public class BudgetsTests : AuthenticatedWebTests
         Assert.Equal(3, await context.Budgets.CountAsync(b => b.UserId == userId));
     }
 
+    [Fact]
+    public async Task SaveBudget_TwoCategoriesSumExceedingDecimalMaxValue_RendersExactTotalAndAllowsReloadAndEdit()
+    {
+        using var client = CreateClient();
+        var userId = await RegisterAndSignInAsync(client, "student_overflow");
+        var food = await AddCategoryAsync(client, userId, "Food", TransactionType.Expense);
+        var travel = await AddCategoryAsync(client, userId, "Travel", TransactionType.Expense);
+
+        using var createFood = await PostSaveBudgetAsync(client, food.Id.ToString(), "2026", "12", "1.000.000");
+        Assert.Equal(HttpStatusCode.Redirect, createFood.StatusCode);
+
+        using var updateFood = await PostSaveBudgetAsync(client, food.Id.ToString(), "2026", "12", "1.200.000");
+        Assert.Equal(HttpStatusCode.Redirect, updateFood.StatusCode);
+
+        using var createTravel = await PostSaveBudgetAsync(
+            client, travel.Id.ToString(), "2026", "12", "79228162514264337593543950335");
+        Assert.Equal(HttpStatusCode.Redirect, createTravel.StatusCode);
+
+        // GET immediately after POST returns 200 with exact total (no decimal overflow)
+        using var getResponse = await client.GetAsync("/Budgets?year=2026&month=12");
+        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+        var html = WebUtility.HtmlDecode(await getResponse.Content.ReadAsStringAsync());
+        Assert.Contains("1.200.000 ₫", html);
+        Assert.Contains("79.228.162.514.264.337.593.543.950.335 ₫", html);
+        Assert.Contains("79.228.162.514.264.337.593.545.150.335 ₫", html);
+
+        // F5 reload returns 200 with the same exact total
+        using var reloadResponse = await client.GetAsync("/Budgets?year=2026&month=12");
+        Assert.Equal(HttpStatusCode.OK, reloadResponse.StatusCode);
+        var reloadHtml = WebUtility.HtmlDecode(await reloadResponse.Content.ReadAsStringAsync());
+        Assert.Contains("79.228.162.514.264.337.593.545.150.335 ₫", reloadHtml);
+
+        // User can still open edit form and update the large budget
+        using var editGet = await client.GetAsync($"/Budgets?year=2026&month=12&editCategoryId={travel.Id}");
+        Assert.Equal(HttpStatusCode.OK, editGet.StatusCode);
+
+        using var updateTravel = await PostSaveBudgetAsync(client, travel.Id.ToString(), "2026", "12", "2.000.000");
+        Assert.Equal(HttpStatusCode.Redirect, updateTravel.StatusCode);
+        var afterEditHtml = WebUtility.HtmlDecode(await client.GetStringAsync("/Budgets?year=2026&month=12"));
+        Assert.Contains("3.200.000 ₫", afterEditHtml);
+    }
+
+    [Fact]
+    public void FormatExactSum_HandlesEmptyFractionalAndOverflowWithoutRounding()
+    {
+        Assert.Equal("0", VndAmountParser.FormatExactSum([]));
+        Assert.Equal(
+            "79.228.162.514.264.337.593.544.950.335,5",
+            VndAmountParser.FormatExactSum([1_000_000.50m, decimal.MaxValue]));
+        Assert.Equal(
+            "158.456.325.028.528.675.187.087.900.670",
+            VndAmountParser.FormatExactSum([decimal.MaxValue, decimal.MaxValue]));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]

@@ -38,7 +38,7 @@ Liên kết **Ngân sách** trong `_Layout.cshtml` khi đã đăng nhập. Giao 
 Ngày 26/12/2026:
 - `dotnet restore SmartPocket.slnx` → đạt.
 - `dotnet build SmartPocket.slnx --configuration Release --no-restore` → `0 Warning(s)`, `0 Error(s)`.
-- `dotnet test SmartPocket.slnx --configuration Release --no-build --no-restore --logger "trx;LogFileName=US06-local.trx"` → **94/94 passed** (`0 failed`, `0 skipped`), gồm **24 test cases** mới trong `tests/SmartPocket.Tests/BudgetsTests.cs`.
+- `dotnet test SmartPocket.slnx --configuration Release --no-build --no-restore --logger "trx;LogFileName=US06-local.trx"` → **96/96 passed** (`0 failed`, `0 skipped`), gồm **26 test cases** mới trong `tests/SmartPocket.Tests/BudgetsTests.cs`.
 - HTTP smoke check bản Release trên SQLite tạm: `GET /health` → `200`, `GET /Budgets` (chưa đăng nhập) → `302` đến `/Account/Login?ReturnUrl=%2FBudgets`.
 
 ### TC-US06-01 — Integration (AC01–02)
@@ -52,7 +52,7 @@ Ngày 26/12/2026:
 - When: POST budget.
 - Then: Từ chối, không ghi budget sai quyền hoặc âm.
 - Kết quả local: Đạt (`SaveBudget_InvalidLimitAmounts_RejectedWithoutPersisting`, `SaveBudget_OmittedRequiredFields_RejectedWithoutPersisting`, `SaveBudget_OutOfRangePeriod_RejectedWithoutPersisting`, `SaveBudget_ForeignOrIncomeCategoryAndUserTampering_RejectedAndIsolated`, `SaveBudget_WithoutAntiforgeryToken_ReturnsBadRequest`).
-- Kiểm tra bổ sung: biên `12/9999`, `02/2028`, `01/0001`, XSS encoding + cô lập `editCategoryId`, và nâng cấp migration `AddBudgets` từ `20261226020657_AddTransactions` kèm kiểm thử trực tiếp ràng buộc CHECK/FK/unique trên SQLite thật (`AddBudgetsMigration_UpgradesFromAddTransactionsAndEnforcesSqliteConstraints`).
+- Kiểm tra bổ sung: biên `12/9999`, `02/2028`, `01/0001`, XSS encoding + cô lập `editCategoryId`, cộng tổng vượt `decimal.MaxValue` bằng `BigInteger` (`VndAmountParser.FormatExactSum`, không làm tròn, không tràn HTTP 500, vẫn xem/F5/sửa được: `SaveBudget_TwoCategoriesSumExceedingDecimalMaxValue_RendersExactTotalAndAllowsReloadAndEdit`, `FormatExactSum_HandlesEmptyFractionalAndOverflowWithoutRounding`), và nâng cấp migration `AddBudgets` từ `20261226020657_AddTransactions` kèm kiểm thử trực tiếp ràng buộc CHECK/FK/unique trên SQLite thật (`AddBudgetsMigration_UpgradesFromAddTransactionsAndEnforcesSqliteConstraints`).
 
 ## Ngoài phạm vi
 Chưa gồm progress đầy đủ (`US07`), cảnh báo (`US08`).

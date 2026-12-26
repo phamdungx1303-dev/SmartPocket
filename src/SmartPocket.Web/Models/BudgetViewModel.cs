@@ -65,7 +65,8 @@ public sealed class BudgetsIndexViewModel
     public bool IsEditing { get; init; }
 
     public string MonthLabel => $"{Month:D2}/{Year:D4}";
-    public decimal TotalLimitAmount => Budgets.Sum(b => b.LimitAmount);
+    public string FormattedTotalLimitAmount =>
+        VndAmountParser.FormatExactSum(Budgets.Select(b => b.LimitAmount));
 
     public bool HasPreviousMonth => !(Year == 1 && Month == 1);
     public bool HasNextMonth => !(Year == 9999 && Month == 12);
