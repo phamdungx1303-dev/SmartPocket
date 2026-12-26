@@ -1,0 +1,73 @@
+@model HistoryViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Lịch sử giao dịch";
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/history.css" asp-append-version="true" />
+}
+
+<section class="history">
+    <h1>Lịch sử giao dịch</h1>
+    <form class="history-filters" asp-action="History" method="get">
+        <div>
+            <label asp-for="FromDate"></label>
+            <input asp-for="FromDate" type="date" asp-format="{0:yyyy-MM-dd}" />
+            <span asp-validation-for="FromDate" role="alert"></span>
+        </div>
+        <div>
+            <label asp-for="ToDate"></label>
+            <input asp-for="ToDate" type="date" asp-format="{0:yyyy-MM-dd}" />
+            <span asp-validation-for="ToDate" role="alert"></span>
+        </div>
+        <div>
+            <label asp-for="CategoryId"></label>
+            <select asp-for="CategoryId">
+                <option value="">Tất cả danh mục</option>
+                @foreach (var category in Model.Categories)
+                {
+                    var type = category.Type == TransactionType.Income ? "Thu" : "Chi";
+                    <option value="@category.Id">@category.Name (@type)</option>
+                }
+            </select>
+            <span asp-validation-for="CategoryId" role="alert"></span>
+        </div>
+        <div class="history-actions">
+            <button type="submit">Lọc</button>
+            <a asp-action="History" class="nav-link">Xóa bộ lọc</a>
+        </div>
+    </form>
+
+    @if (ViewData.ModelState.IsValid)
+    {
+        if (Model.Transactions.Count == 0)
+        {
+            <p class="history-empty" role="status">Không có giao dịch nào. Hãy thử đổi khoảng ngày hoặc danh mục.</p>
+        }
+        else
+        {
+            <ul class="history-list" aria-label="Giao dịch mới nhất trước">
+                @foreach (var item in Model.Transactions)
+                {
+                    var income = item.Type == TransactionType.Income;
+                    <li class="history-row">
+                        <time datetime="@item.OccurredOn.ToString("yyyy-MM-dd")">@item.OccurredOn.ToString("dd/MM/yyyy")</time>
+                        <div class="history-description">
+                            <strong>@item.CategoryName</strong>
+                            @if (!string.IsNullOrWhiteSpace(item.Note))
+                            {
+                                <span>@item.Note</span>
+                            }
+                        </div>
+                        <div class="history-amount @(income ? "history-income" : "history-expense")">
+                            <span>@(income ? "Thu" : "Chi")</span>
+                            <strong>@(income ? "+" : "−")@item.Amount.ToString("#,##0.############################", culture) ₫</strong>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    }
+</section>
