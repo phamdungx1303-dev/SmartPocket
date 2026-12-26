@@ -11,30 +11,7 @@
     else
     {
         <form asp-action="CreateExpense" method="post">
-            <div asp-validation-summary="ModelOnly" role="alert"></div>
-            <label asp-for="Amount"></label>
-            <input asp-for="Amount" inputmode="decimal" placeholder="45.000" autocomplete="off" required />
-            <span asp-validation-for="Amount"></span>
-            <div class="expense-fields">
-                <div>
-                    <label asp-for="OccurredOn"></label>
-                    <input asp-for="OccurredOn" type="date" asp-format="{0:yyyy-MM-dd}" required />
-                    <span asp-validation-for="OccurredOn"></span>
-                </div>
-                <div>
-                    <label asp-for="CategoryId"></label>
-                    <select asp-for="CategoryId" required>
-                        <option value="">Chọn danh mục</option>
-                        @foreach (var category in Model.Categories)
-                        {
-                            <option value="@category.Id">@category.Name</option>
-                        }
-                    </select>
-                    <span asp-validation-for="CategoryId"></span>
-                </div>
-            </div>
-            <label asp-for="Note">Ghi chú <span>(tùy chọn)</span></label>
-            <textarea asp-for="Note" rows="2" placeholder="Ví dụ: Ăn trưa"></textarea>
+            <partial name="_TransactionFields" model="Model" />
             <button class="status-link" type="submit">Lưu khoản chi</button>
         </form>
     }

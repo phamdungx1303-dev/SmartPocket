@@ -11,6 +11,10 @@
 
 <section class="history">
     <h1>Lịch sử giao dịch</h1>
+    @if (TempData["TransactionSuccess"] is string message)
+    {
+        <p class="history-success" role="status">@message</p>
+    }
     <form class="history-filters" asp-action="History" method="get">
         <div>
             <label asp-for="FromDate"></label>
@@ -64,6 +68,10 @@
                         <div class="history-amount @(income ? "history-income" : "history-expense")">
                             <span>@(income ? "Thu" : "Chi")</span>
                             <strong>@(income ? "+" : "−")@item.Amount.ToString("#,##0.############################", culture) ₫</strong>
+                            <div class="history-changes">
+                                <a asp-action="Edit" asp-route-id="@item.Id" aria-label="Sửa giao dịch @item.CategoryName">Sửa</a>
+                                <a asp-action="Delete" asp-route-id="@item.Id" aria-label="Xóa giao dịch @item.CategoryName">Xóa</a>
+                            </div>
                         </div>
                     </li>
                 }
