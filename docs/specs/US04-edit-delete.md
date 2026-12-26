@@ -6,7 +6,7 @@
 | --- | ---: | --- | --- | --- | --- |
 | 3 | 8 | Must | Phạm Anh Dũng | US03 | R1.0 |
 
-Issue: Tạo khi Sprint được chuẩn bị; không giả định số Issue.
+Issue [#34](https://github.com/phamdungx1303-dev/SmartPocket/issues/34) · T031–T033
 
 ## User Story
 Là sinh viên, tôi muốn sửa hoặc xóa khoản đã nhập để chỉnh sai sót.
@@ -18,6 +18,18 @@ Là sinh viên, tôi muốn sửa hoặc xóa khoản đã nhập để chỉnh 
 
 ## Thiết kế kỹ thuật
 ID + owner kiểm tra server cho edit/delete; valid data, POST CSRF; cập nhật số liệu từ source.
+
+### Chuẩn bị triển khai
+
+US03 đã tích hợp qua PR #30. Bản `develop` tại `7758634` đạt 105/105 test khi kiểm tra ngày 26/12/2026. Trước T031, đối chiếu kết quả nghiệm thu PO trong [Sprint 2 Review](../process/sprint-2-review.md).
+
+| Công việc | Phương án đề xuất | Kiểm tra |
+| --- | --- | --- |
+| T031 | Từ lịch sử, mở `GET /Transactions/Edit/{id}` hoặc `GET /Transactions/Delete/{id}` để xem giao dịch. Kiểm tra chủ sở hữu ở cả GET và POST. Chỉ POST có token hợp lệ mới thay đổi dữ liệu. | TC-US04-02, khách chưa đăng nhập, ID sai và POST thiếu token. |
+| T032 | Dùng lại form số tiền, ngày, danh mục và ghi chú. Giữ loại giao dịch theo bản ghi. Trang xác nhận xóa hiển thị thông tin khoản cần xóa. Hủy quay về lịch sử. | TC-US04-01, dữ liệu sai, danh mục sai loại, màn hình 375px và desktop. |
+| T033 | Sau mỗi thao tác, tải lại lịch sử, tổng tháng và tiến độ ngân sách. Kiểm tra cả tháng cũ và tháng mới khi đổi ngày. | TC-US04-01, TC-US04-02, đối chiếu dữ liệu SQLite của hai tài khoản. |
+
+Ca hồi quy cho US08 dùng hạn mức 100.000 VND. Sửa khoản chi từ 80.000 xuống 79.000 rồi xóa. Kiểm tra số đã chi lần lượt là 80.000, 79.000 và 0 VND. Phần cảnh báo thuộc #35.
 
 Dữ liệu và ràng buộc: [ERD](../data/erd.md), [data dictionary](../data/dictionary.md). MVC/Razor; route/action cụ thể là contract của PR thực thi, không tuyên bố endpoint đã tồn tại. Tất cả truy cập dữ liệu theo UserId xác định server; thay đổi dữ liệu có CSRF. Xem [kiến trúc](../architecture/system.md).
 
