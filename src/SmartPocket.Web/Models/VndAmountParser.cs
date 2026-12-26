@@ -33,6 +33,26 @@ public static partial class VndAmountParser
         return true;
     }
 
+    public static string FormatLargePercentage(decimal spent, decimal limit)
+    {
+        var (numerator, numeratorScale) = GetParts(spent);
+        var (denominator, denominatorScale) = GetParts(limit);
+        var percent = numerator * 100 * BigInteger.Pow(10, denominatorScale)
+            / (denominator * BigInteger.Pow(10, numeratorScale));
+        return percent.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private static (BigInteger Unscaled, int Scale) GetParts(decimal amount)
+    {
+        var bits = decimal.GetBits(amount);
+        var unscaled = ((BigInteger)(uint)bits[2] << 64)
+            | ((BigInteger)(uint)bits[1] << 32)
+            | (uint)bits[0];
+        if (amount < 0)
+            unscaled = -unscaled;
+        return (unscaled, (bits[3] >> 16) & 0x7F);
+    }
+
     public static string FormatExactSum(IEnumerable<decimal> amounts)
     {
         var items = new List<(BigInteger Unscaled, int Scale)>();
@@ -40,17 +60,7 @@ public static partial class VndAmountParser
 
         foreach (var amount in amounts)
         {
-            var bits = decimal.GetBits(amount);
-            var unscaled = ((BigInteger)(uint)bits[2] << 64)
-                | ((BigInteger)(uint)bits[1] << 32)
-                | (uint)bits[0];
-
-            if ((bits[3] & unchecked((int)0x80000000)) != 0)
-            {
-                unscaled = -unscaled;
-            }
-
-            var scale = (bits[3] >> 16) & 0x7F;
+            var (unscaled, scale) = GetParts(amount);
             if (scale > maxScale)
             {
                 maxScale = scale;

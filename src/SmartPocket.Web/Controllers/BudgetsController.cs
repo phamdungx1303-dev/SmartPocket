@@ -12,7 +12,6 @@ namespace SmartPocket.Web.Controllers;
 public sealed class BudgetsController(
     UserManager<ApplicationUser> users,
     SignInManager<ApplicationUser> signIn,
-    ICategoryService categories,
     IBudgetService budgets) : Controller
 {
     private static readonly CultureInfo ViCulture = CultureInfo.GetCultureInfo("vi-VN");
@@ -54,24 +53,22 @@ public sealed class BudgetsController(
             editCategoryId = null;
         }
 
-        var expenseCategories = await categories.GetDropdownOptionsAsync(
-            userId, TransactionType.Expense, cancellationToken);
-        var monthlyBudgets = await budgets.GetMonthlyBudgetsAsync(
+        var progress = await budgets.GetMonthlyProgressAsync(
             userId, selectedYear, selectedMonth, cancellationToken);
 
         var isEditing = false;
         var form = BudgetFormViewModel.CreateDefault(selectedYear, selectedMonth);
         if (editCategoryId.HasValue)
         {
-            var matched = monthlyBudgets.FirstOrDefault(b => b.CategoryId == editCategoryId.Value);
+            var matched = progress.FirstOrDefault(b => b.CategoryId == editCategoryId.Value);
             if (matched is not null)
             {
-                isEditing = true;
+                isEditing = matched.HasBudget;
                 form = BudgetFormViewModel.CreateDefault(
                     selectedYear,
                     selectedMonth,
                     matched.CategoryId,
-                    matched.LimitAmount.ToString("#,##0.############################", ViCulture));
+                    matched.LimitAmount?.ToString("#,##0.############################", ViCulture));
             }
         }
 
@@ -80,8 +77,7 @@ public sealed class BudgetsController(
             Year = selectedYear,
             Month = selectedMonth,
             Form = form,
-            ExpenseCategories = expenseCategories,
-            Budgets = monthlyBudgets,
+            Progress = progress,
             SuccessMessage = TempData["BudgetSuccess"] as string,
             PeriodError = periodError,
             IsEditing = isEditing
@@ -146,20 +142,16 @@ public sealed class BudgetsController(
         BudgetFormViewModel form,
         CancellationToken cancellationToken)
     {
-        var expenseCategories = await categories.GetDropdownOptionsAsync(
-            userId, TransactionType.Expense, cancellationToken);
-        var monthlyBudgets = await budgets.GetMonthlyBudgetsAsync(
+        var progress = await budgets.GetMonthlyProgressAsync(
             userId, year, month, cancellationToken);
-        var isEditing = form.CategoryId.HasValue &&
-            monthlyBudgets.Any(b => b.CategoryId == form.CategoryId.Value);
+        var isEditing = progress.Any(b => b.CategoryId == form.CategoryId && b.HasBudget);
 
         return new BudgetsIndexViewModel
         {
             Year = year,
             Month = month,
             Form = form,
-            ExpenseCategories = expenseCategories,
-            Budgets = monthlyBudgets,
+            Progress = progress,
             IsEditing = isEditing
         };
     }

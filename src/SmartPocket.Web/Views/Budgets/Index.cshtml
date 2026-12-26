@@ -75,7 +75,7 @@
         <article class="budgets-card">
             <h2>@(Model.IsEditing ? "Cập nhật hạn mức chi" : "Thiết lập hạn mức chi")</h2>
 
-            @if (Model.ExpenseCategories.Count == 0)
+            @if (Model.Progress.Count == 0)
             {
                 <div class="budgets-empty-categories">
                     <p>Bạn chưa có danh mục chi tiêu nào. Hãy tạo ít nhất một danh mục chi trước khi đặt hạn mức tháng.</p>
@@ -95,9 +95,9 @@
                                 required
                                 aria-invalid="@(categoryHasError ? "true" : "false")">
                             <option value="" selected="@(Model.Form.CategoryId is null)">-- Chọn danh mục chi --</option>
-                            @foreach (var category in Model.ExpenseCategories)
+                            @foreach (var category in Model.Progress)
                             {
-                                <option value="@category.Id" selected="@(Model.Form.CategoryId == category.Id)">@category.Name</option>
+                                <option value="@category.CategoryId" selected="@(Model.Form.CategoryId == category.CategoryId)">@category.CategoryName</option>
                             }
                         </select>
                         @Html.ValidationMessage("CategoryId", "", new { role = "alert" })
@@ -164,8 +164,8 @@
         <article class="budgets-card">
             <div class="budgets-list-header">
                 <div>
-                    <h2>Hạn mức tháng @Model.MonthLabel</h2>
-                    <span class="budgets-count">@Model.Budgets.Count danh mục đã đặt hạn mức</span>
+                    <h2>Tiến độ tháng @Model.MonthLabel</h2>
+                    <span class="budgets-count">@Model.BudgetCount danh mục đã đặt hạn mức</span>
                 </div>
                 <div class="budgets-total">
                     <span class="budgets-total-label">Tổng hạn mức</span>
@@ -173,35 +173,55 @@
                 </div>
             </div>
 
-            @if (Model.Budgets.Count == 0)
+            @if (Model.Progress.Count == 0)
             {
-                <p class="budgets-empty" role="status">Chưa có hạn mức nào cho tháng @Model.MonthLabel. Hãy chọn danh mục chi và nhập hạn mức ở biểu mẫu bên cạnh.</p>
+                <p class="budgets-empty" role="status">Tạo danh mục chi để theo dõi tiến độ tháng này.</p>
             }
             else
             {
-                <ul class="budgets-list" aria-label="Danh sách hạn mức tháng @Model.MonthLabel">
-                    @foreach (var budget in Model.Budgets)
+                <ul class="budgets-list" aria-label="Tiến độ chi tháng @Model.MonthLabel">
+                    @foreach (var budget in Model.Progress)
                     {
-                        <li class="budgets-item">
-                            <div class="budgets-item-main">
-                                <span class="categories-badge" style="background-color: @budget.CategoryColor;" aria-hidden="true">
-                                    <svg class="categories-svg" viewBox="0 0 16 16" fill="currentColor">
-                                        @Html.Raw(CategoryPresets.GetIconSvgPath(budget.CategoryIcon))
-                                    </svg>
-                                </span>
-                                <div class="budgets-item-text">
+                        <li class="budgets-item @(budget.IsExceeded ? "budget-exceeded" : "")">
+                            <div class="budgets-item-header">
+                                <div class="budgets-item-main">
+                                    <span class="categories-badge" style="background-color: @budget.CategoryColor;" aria-hidden="true">
+                                        <svg class="categories-svg" viewBox="0 0 16 16" fill="currentColor">
+                                            @Html.Raw(CategoryPresets.GetIconSvgPath(budget.CategoryIcon))
+                                        </svg>
+                                    </span>
                                     <strong>@budget.CategoryName</strong>
-                                    <span>Tháng @budget.MonthStart.ToString("MM/yyyy")</span>
                                 </div>
-                            </div>
-                            <div class="budgets-item-right">
-                                <strong class="budgets-item-amount">@budget.LimitAmount.ToString("#,##0.############################", culture) ₫</strong>
                                 <a class="budgets-edit-link"
                                    asp-action="Index"
                                    asp-route-year="@Model.Year"
                                    asp-route-month="@Model.Month"
-                                   asp-route-editCategoryId="@budget.CategoryId">Sửa</a>
+                                   asp-route-editCategoryId="@budget.CategoryId">@(budget.HasBudget ? "Sửa" : "Đặt hạn mức")</a>
                             </div>
+                            <div class="budget-amounts">
+                                <span>Đã chi <strong>@budget.SpentAmount.ToString("#,##0.############################", culture) ₫</strong></span>
+                                @if (budget.HasBudget)
+                                {
+                                    <span>Hạn mức <strong>@budget.LimitAmount!.Value.ToString("#,##0.############################", culture) ₫</strong></span>
+                                }
+                            </div>
+                            @if (budget.HasBudget)
+                            {
+                                var percent = budget.UtilizationPercent;
+                                var label = percent?.ToString("0.##", culture)
+                                    ?? VndAmountParser.FormatLargePercentage(budget.SpentAmount, budget.LimitAmount!.Value);
+                                var barValue = budget.IsExceeded ? 100m : percent!.Value;
+                                <progress max="100" value="@barValue.ToString(CultureInfo.InvariantCulture)"
+                                          aria-label="Tiến độ chi cho @budget.CategoryName"></progress>
+                                <div class="budget-status">
+                                    <span>@(budget.IsExceeded ? "Vượt hạn mức" : "Còn lại") <strong>@Math.Abs(budget.RemainingAmount!.Value).ToString("#,##0.############################", culture) ₫</strong></span>
+                                    <strong>@label%</strong>
+                                </div>
+                            }
+                            else
+                            {
+                                <p class="budgets-empty">Chưa đặt hạn mức. Chọn “Đặt hạn mức” để theo dõi tiến độ.</p>
+                            }
                         </li>
                     }
                 </ul>

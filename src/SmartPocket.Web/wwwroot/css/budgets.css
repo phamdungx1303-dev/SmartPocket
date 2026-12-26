@@ -286,11 +286,11 @@
 }
 
 .budgets-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
-    padding: 14px 0;
+    padding: 20px 0;
+    overflow-wrap: anywhere;
 }
 
 .budgets-item + .budgets-item {
@@ -304,36 +304,49 @@
     min-width: 0;
 }
 
-.budgets-item-text {
-    min-width: 0;
+.budgets-item-header, .budget-amounts, .budget-status {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
 }
 
-.budgets-item-text strong {
-    display: block;
+.budget-amounts, .budget-status {
+    font-size: .9rem;
+    font-variant-numeric: tabular-nums;
+    color: #49625c;
+}
+
+.budget-amounts strong, .budget-status span strong {
     color: #172f2b;
 }
 
-.budgets-item-text span {
-    display: block;
-    color: #49625c;
-    font-size: .85rem;
-}
-
-.budgets-item-right {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 2px;
-    flex-shrink: 0;
+.budget-amounts span:last-child:not(:only-child) {
     text-align: right;
 }
 
-.budgets-item-amount {
-    font-variant-numeric: tabular-nums;
-    color: #172f2b;
+.budgets-item progress {
+    width: 100%;
+    height: 10px;
+    border: 0;
+    border-radius: 8px;
+    overflow: hidden;
+    appearance: none;
+    background: #e2ebe7;
+    color: #0b6b55;
 }
 
+.budgets-item progress::-webkit-progress-bar { background: #e2ebe7; }
+.budgets-item progress::-webkit-progress-value { background: currentColor; }
+.budgets-item progress::-moz-progress-bar { background: currentColor; }
+.budget-status > strong { color: #0b6b55; }
+.budget-exceeded progress, .budget-exceeded .budget-status,
+.budget-exceeded .budget-status strong { color: #b42337; }
+.budgets-item .budgets-empty { margin: 0; }
+
 .budgets-edit-link {
+    flex-shrink: 0;
+    white-space: nowrap;
     color: #0b6b55;
     font-weight: 600;
     font-size: .9rem;
@@ -377,16 +390,6 @@
         width: 100%;
     }
 
-    .budgets-item {
-        flex-wrap: wrap;
-        align-items: flex-start;
-    }
-
-    .budgets-item-right {
-        width: 100%;
-        flex-direction: row;
-        justify-content: space-between;
-        align-items: center;
-        padding-left: 48px;
-    }
+    .budget-amounts { flex-direction: column; align-items: start; gap: 4px; }
+    .budget-amounts span:last-child:not(:only-child) { text-align: left; }
 }

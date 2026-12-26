@@ -13,6 +13,37 @@ public sealed record BudgetItemDto(
     DateOnly MonthStart,
     decimal LimitAmount);
 
+public sealed record BudgetProgressItemDto(
+    int CategoryId,
+    string CategoryName,
+    string CategoryIcon,
+    string CategoryColor,
+    decimal? LimitAmount,
+    decimal SpentAmount)
+{
+    public bool HasBudget => LimitAmount > 0;
+    public decimal? RemainingAmount => HasBudget ? LimitAmount - SpentAmount : null;
+    public decimal? UtilizationPercent
+    {
+        get
+        {
+            if (!HasBudget)
+                return null;
+
+            try
+            {
+                return SpentAmount / LimitAmount * 100m;
+            }
+            catch (OverflowException)
+            {
+                // The percentage can exceed decimal even when both amounts fit.
+                return null;
+            }
+        }
+    }
+    public bool IsExceeded => HasBudget && SpentAmount > LimitAmount;
+}
+
 public sealed record UpsertBudgetInput(
     int CategoryId,
     int Year,
@@ -39,6 +70,12 @@ public sealed record BudgetUpsertResult(
 public interface IBudgetService
 {
     Task<IReadOnlyList<BudgetItemDto>> GetMonthlyBudgetsAsync(
+        string userId,
+        int year,
+        int month,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<BudgetProgressItemDto>> GetMonthlyProgressAsync(
         string userId,
         int year,
         int month,
@@ -81,6 +118,40 @@ public sealed class BudgetService(
                 b.MonthStart,
                 b.LimitAmount))
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<BudgetProgressItemDto>> GetMonthlyProgressAsync(
+        string userId,
+        int year,
+        int month,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(userId) || year is < 1 or > 9999 || month is < 1 or > 12)
+            return [];
+
+        var start = new DateOnly(year, month, 1);
+        var end = new DateOnly(year, month, DateTime.DaysInMonth(year, month));
+        var spending = database.Transactions.AsNoTracking()
+            .Where(t => t.UserId == userId && t.Type == TransactionType.Expense &&
+                        t.OccurredOn >= start && t.OccurredOn <= end)
+            .GroupBy(t => t.CategoryId)
+            .Select(group => new { CategoryId = group.Key, Spent = group.Sum(t => t.Amount) });
+        var limits = database.Budgets.AsNoTracking()
+            .Where(b => b.UserId == userId && b.MonthStart == start);
+
+        var progress =
+            from category in database.Categories.AsNoTracking()
+            where category.UserId == userId && category.Type == TransactionType.Expense
+            join budget in limits on category.Id equals budget.CategoryId into monthlyLimits
+            from budget in monthlyLimits.DefaultIfEmpty()
+            join total in spending on category.Id equals total.CategoryId into monthlySpending
+            from total in monthlySpending.DefaultIfEmpty()
+            orderby category.Name, category.Id
+            select new BudgetProgressItemDto(
+                category.Id, category.Name, category.Icon, category.Color,
+                (decimal?)budget.LimitAmount, (decimal?)total.Spent ?? 0m);
+
+        return await progress.ToListAsync(cancellationToken);
     }
 
     public async Task<BudgetUpsertResult> UpsertAsync(
