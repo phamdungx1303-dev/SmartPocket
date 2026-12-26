@@ -14,6 +14,29 @@ public class BudgetsTests : AuthenticatedWebTests
     private const string SavePath = "/Budgets/Save";
 
     [Fact]
+    public async Task Progress_WithoutLimit_ShowsSpendingAndInstructions()
+    {
+        using var client = CreateClient();
+        var userId = await RegisterAndSignInAsync(client, "student");
+        var food = await AddCategoryAsync(client, userId, "Food", TransactionType.Expense);
+        await using var context = _database.CreateContext();
+        context.Transactions.Add(new Transaction
+        {
+            UserId = userId,
+            CategoryId = food.Id,
+            Type = TransactionType.Expense,
+            Amount = 80000m,
+            OccurredOn = new DateOnly(2026, 12, 31)
+        });
+        await context.SaveChangesAsync();
+
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/Budgets?year=2026&month=12"));
+        Assert.Contains("80.000 ₫", html);
+        Assert.Contains("Chưa đặt hạn mức", html);
+        Assert.DoesNotContain("<progress", html);
+    }
+
+    [Fact]
     public async Task Budgets_AnonymousVisitor_RedirectsToLogin()
     {
         using var guest = CreateClient();

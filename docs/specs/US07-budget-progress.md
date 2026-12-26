@@ -6,7 +6,7 @@
 | --- | ---: | --- | --- | --- | --- |
 | 2 | 6 | Must | Phạm Anh Dũng | US06, US01 | R1.0 |
 
-Issue: Tạo khi Sprint được chuẩn bị; không giả định số Issue.
+Issue [#26](https://github.com/phamdungx1303-dev/SmartPocket/issues/26) · T025–T027
 
 ## User Story
 Là sinh viên, tôi muốn xem tiến độ chi theo ngân sách để biết còn bao nhiêu.
@@ -17,9 +17,9 @@ Là sinh viên, tôi muốn xem tiến độ chi theo ngân sách để biết c
 - [ ] AC03. Chưa có hạn mức có hướng dẫn, không chia cho 0, >100% hiển thị vượt.
 
 ## Thiết kế kỹ thuật
-Tính spent Expense cùng owner/category/month, remaining=limit-spent, phần trăm; limit thiếu không chia.
+Mở rộng `GET /Budgets?year={year}&month={month}` theo [quyết định S2-01](S2-01-budget-kickoff.md). Tính tổng Expense theo người dùng, danh mục và tháng, bao gồm ngày đầu và cuối tháng. Số còn lại bằng hạn mức trừ số đã chi. Tỷ lệ bằng số đã chi chia hạn mức nhân 100. Khi chưa có hạn mức, vẫn hiển thị số đã chi và hướng dẫn đặt hạn mức. Thanh tiến độ tối đa 100%, tỷ lệ hiển thị có thể vượt 100%.
 
-Dữ liệu và ràng buộc: [ERD](../data/erd.md), [data dictionary](../data/dictionary.md). MVC/Razor; route/action cụ thể là contract của PR thực thi, không tuyên bố endpoint đã tồn tại. Tất cả truy cập dữ liệu theo UserId xác định server; thay đổi dữ liệu có CSRF. Xem [kiến trúc](../architecture/system.md).
+Dữ liệu và ràng buộc trong [ERD](../data/erd.md) và [data dictionary](../data/dictionary.md). Dùng schema US06 và UserId của tài khoản đăng nhập.
 
 ## UI
 Progress bar, số đã chi/còn lại, trạng thái vượt và hướng dẫn khi chưa đặt. Áp dụng [Design System](../ux/design-system.md), kiểm tra desktop và mobile 375px nếu có UI.
