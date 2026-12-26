@@ -1,22 +1,38 @@
 @model RegisterViewModel
-@{ ViewData["Title"] = "Đăng ký"; }
+@{
+    ViewData["Title"] = "Đăng ký";
+    ViewData["AccountForm"] = true;
+}
 
-<section class="panel account-panel">
-    <h1>Đăng ký</h1>
-    <form asp-action="Register" method="post">
-        <div asp-validation-summary="ModelOnly" role="alert"></div>
-        <input asp-for="ReturnUrl" type="hidden" />
-        <label asp-for="UserName"></label>
-        <input asp-for="UserName" autocomplete="username" required />
-        <span asp-validation-for="UserName"></span>
-        <label asp-for="Password"></label>
-        <input asp-for="Password" autocomplete="new-password" required />
-        <span asp-validation-for="Password"></span>
-        <p>Ít nhất 6 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.</p>
-        <label asp-for="ConfirmPassword"></label>
-        <input asp-for="ConfirmPassword" autocomplete="new-password" required />
-        <span asp-validation-for="ConfirmPassword"></span>
-        <button class="status-link" type="submit">Đăng ký</button>
-    </form>
-    <p>Đã có tài khoản? <a class="nav-link" asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">Đăng nhập</a></p>
+<section class="account-shell">
+    <div class="account-panel">
+        <h1>Đăng ký</h1>
+        <p class="account-intro">Tạo tài khoản SmartPocket để theo dõi thu chi cá nhân.</p>
+        <form asp-action="Register" method="post">
+            <div asp-validation-summary="ModelOnly" role="alert"></div>
+            <input asp-for="ReturnUrl" type="hidden" />
+            <label asp-for="UserName"></label>
+            <input asp-for="UserName" autocomplete="username" autocapitalize="none" required />
+            <span asp-validation-for="UserName"></span>
+            <label asp-for="Password"></label>
+            <div class="password-field">
+                <input asp-for="Password" autocomplete="new-password" aria-describedby="password-hint" required />
+                <button type="button" aria-controls="Password" hidden>Hiện</button>
+            </div>
+            <span asp-validation-for="Password"></span>
+            <p id="password-hint">Ít nhất 6 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.</p>
+            <label asp-for="ConfirmPassword"></label>
+            <div class="password-field">
+                <input asp-for="ConfirmPassword" autocomplete="new-password" required />
+                <button type="button" aria-controls="ConfirmPassword" hidden>Hiện</button>
+            </div>
+            <span asp-validation-for="ConfirmPassword"></span>
+            <button class="status-link" type="submit">Đăng ký</button>
+        </form>
+        <p class="account-switch">Đã có tài khoản? <a class="nav-link" asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">Đăng nhập</a></p>
+    </div>
 </section>
+
+@section Scripts {
+    <script src="~/js/account.js" asp-append-version="true"></script>
+}

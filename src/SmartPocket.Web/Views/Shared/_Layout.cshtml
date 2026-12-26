@@ -21,7 +21,7 @@
                         <button class="nav-link" type="submit">Đăng xuất</button>
                     </form>
                 }
-                else
+                else if (ViewData["AccountForm"] is not true)
                 {
                     <a class="nav-link" asp-controller="Account" asp-action="Login">Đăng nhập</a>
                     <a class="nav-link" asp-controller="Account" asp-action="Register">Đăng ký</a>

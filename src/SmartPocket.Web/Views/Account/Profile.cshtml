@@ -1,8 +1,10 @@
 @model string
 @{ ViewData["Title"] = "Tài khoản"; }
 
-<section class="panel account-panel">
-    <h1>Tài khoản</h1>
-    <p>Bạn đang đăng nhập với tên <strong>@Model</strong>.</p>
-    <a class="nav-link" asp-controller="Home" asp-action="Index">Về trang chủ</a>
+<section class="account-shell">
+    <div class="account-panel">
+        <h1>Tài khoản</h1>
+        <p>Bạn đang đăng nhập với tên <strong>@Model</strong>.</p>
+        <a class="status-link" asp-controller="Home" asp-action="Index">Về trang chủ</a>
+    </div>
 </section>
