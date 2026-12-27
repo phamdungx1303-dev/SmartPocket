@@ -58,7 +58,26 @@ public readonly record struct ExactDecimal(BigInteger Unscaled, int Scale) : ICo
         return new ExactDecimal(total, maxScale);
     }
 
+    public static ExactDecimal Sum(IEnumerable<ExactDecimal> values)
+    {
+        var total = Zero;
+        foreach (var value in values)
+        {
+            total += value;
+        }
+
+        return total;
+    }
+
     public ExactDecimal Abs() => new(BigInteger.Abs(Unscaled), Scale);
+
+    public static ExactDecimal operator +(ExactDecimal left, ExactDecimal right)
+    {
+        var maxScale = Math.Max(left.Scale, right.Scale);
+        var l = left.Scale == maxScale ? left.Unscaled : left.Unscaled * BigInteger.Pow(10, maxScale - left.Scale);
+        var r = right.Scale == maxScale ? right.Unscaled : right.Unscaled * BigInteger.Pow(10, maxScale - right.Scale);
+        return new ExactDecimal(l + r, maxScale);
+    }
 
     public static ExactDecimal operator -(ExactDecimal left, ExactDecimal right)
     {
@@ -140,5 +159,48 @@ public readonly record struct ExactDecimal(BigInteger Unscaled, int Scale) : ICo
             .TrimEnd('0');
 
         return $"{sign}{intFormatted},{fracFormatted}";
+    }
+
+    public double ToChartDouble()
+    {
+        if (Unscaled.IsZero)
+        {
+            return 0d;
+        }
+
+        var sign = Unscaled.Sign < 0 ? "-" : string.Empty;
+        var digits = BigInteger.Abs(Unscaled).ToString(CultureInfo.InvariantCulture);
+        string invariant;
+        if (Scale == 0)
+        {
+            invariant = sign + digits;
+        }
+        else if (digits.Length <= Scale)
+        {
+            invariant = $"{sign}0.{digits.PadLeft(Scale, '0')}";
+        }
+        else
+        {
+            var split = digits.Length - Scale;
+            invariant = $"{sign}{digits[..split]}.{digits[split..]}";
+        }
+
+        if (!double.TryParse(invariant, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+            || double.IsNaN(parsed))
+        {
+            return 0d;
+        }
+
+        if (double.IsPositiveInfinity(parsed))
+        {
+            return double.MaxValue;
+        }
+
+        if (double.IsNegativeInfinity(parsed))
+        {
+            return double.MinValue;
+        }
+
+        return parsed;
     }
 }
