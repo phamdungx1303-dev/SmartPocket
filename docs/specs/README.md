@@ -12,7 +12,7 @@ Baseline Project Plan v2: 14 US, 97 SP, 6 Sprint. Các AC và 30 test case đư�
 | [US07](US07-budget-progress.md) | Thanh tiến độ | 2 | 6 | Phạm Anh Dũng | Chưa tạo |
 | [US04](US04-edit-delete.md) | Sửa/xóa giao dịch | 3 | 8 | Phạm Anh Dũng | Chưa tạo |
 | [US08](US08-budget-alert.md) | Cảnh báo 80% / 100% | 3 | 9 | Đặng Quang Anh | Chưa tạo |
-| [US09](US09-expense-pie.md) | Biểu đồ tròn chi | 4 | 10 | Phạm Anh Dũng | Chưa tạo |
+| [US09](US09-expense-pie.md) | Biểu đồ tròn chi | 4 | 10 | Phạm Anh Dũng | #40 |
 | [US10](US10-monthly-bar.md) | Biểu đồ cột thu/chi | 4 | 10 | Đặng Quang Anh | Chưa tạo |
 | [US12](US12-savings-goal.md) | Tạo mục tiêu | 5 | 6 | Phạm Anh Dũng | Chưa tạo |
 | [US13](US13-savings-deposit.md) | Góp tiền vào mục tiêu | 5 | 9 | Đặng Quang Anh | Chưa tạo |
