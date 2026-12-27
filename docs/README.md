@@ -9,6 +9,7 @@ Thiết kế baseline từ Project Plan v2; không phải kết quả nghiệm t
 | Kiểm thử hồi quy và Sprint Review | [S1-05 / T016](process/sprint-1-review.md) |
 | Kiểm thử hồi quy và Sprint 2 Review | [S2-03 / T030](process/sprint-2-review.md) |
 | Kiểm thử hồi quy và Sprint 3 Review | [S3-01 / T037](process/sprint-3-review.md) |
+| Kiểm thử dashboard và Sprint 4 Review | [S4-01 / T046](process/sprint-4-review.md) |
 | Kickoff ngân sách US06/US07 | [S2-01 / T028](specs/S2-01-budget-kickoff.md) |
 | Kiến trúc và bảo mật | [System architecture](architecture/system.md) |
 | Dữ liệu | [ERD](data/erd.md), [Data dictionary](data/dictionary.md) |
