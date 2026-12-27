@@ -1,0 +1,152 @@
+@model MonthlyCashFlowViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Thu chi theo tháng";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/cashflow-chart.css" asp-append-version="true" />
+}
+
+<section class="cashflow-page">
+    <div class="cashflow-header">
+        <div>
+            <h1>Thu chi theo tháng</h1>
+            <p class="cashflow-subtitle">So sánh tổng thu nhập và chi tiêu theo từng tháng (VND). Các tháng chưa có giao dịch hiển thị 0 ₫.</p>
+        </div>
+
+        <form class="cashflow-filter-form" asp-action="Index" method="get" aria-label="Chọn khoảng tháng so sánh thu chi">
+            <div class="cashflow-filter-fields">
+                <div class="cashflow-field">
+                    <label for="fromMonth">Từ tháng</label>
+                    <input id="fromMonth"
+                           name="fromMonth"
+                           type="month"
+                           min="0001-01"
+                           max="9999-12"
+                           value="@Model.FromMonth"
+                           required />
+                </div>
+                <div class="cashflow-field">
+                    <label for="toMonth">Đến tháng</label>
+                    <input id="toMonth"
+                           name="toMonth"
+                           type="month"
+                           min="0001-01"
+                           max="9999-12"
+                           value="@Model.ToMonth"
+                           required />
+                </div>
+                <button class="cashflow-submit" type="submit">Xem biểu đồ</button>
+            </div>
+            <div class="cashflow-presets" aria-label="Chọn nhanh khoảng thời gian">
+                @foreach (var preset in Model.Presets)
+                {
+                    <a class="cashflow-preset @(preset.IsActive ? "is-active" : "")"
+                       asp-action="Index"
+                       asp-route-fromMonth="@preset.FromMonth"
+                       asp-route-toMonth="@preset.ToMonth">@preset.Label</a>
+                }
+            </div>
+        </form>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.ValidationError))
+    {
+        <div class="cashflow-alert" role="alert">@Model.ValidationError</div>
+    }
+    else if (Model.Report is { } report)
+    {
+        var netClass = report.ExactNetBalance.Sign > 0
+            ? "cashflow-income"
+            : report.ExactNetBalance.Sign < 0
+                ? "cashflow-expense"
+                : "";
+        <div class="cashflow-summary" aria-label="Tổng hợp khoảng tháng đã chọn">
+            <article class="cashflow-kpi">
+                <span class="cashflow-kpi-label">Tổng thu</span>
+                <strong class="cashflow-kpi-value cashflow-income">@report.FormattedTotalIncome ₫</strong>
+            </article>
+            <article class="cashflow-kpi">
+                <span class="cashflow-kpi-label">Tổng chi</span>
+                <strong class="cashflow-kpi-value cashflow-expense">@report.FormattedTotalExpense ₫</strong>
+            </article>
+            <article class="cashflow-kpi">
+                <span class="cashflow-kpi-label">Chênh lệch (Thu − Chi)</span>
+                <strong class="cashflow-kpi-value @netClass">@report.FormattedNetBalance ₫</strong>
+            </article>
+        </div>
+
+        <article class="cashflow-card">
+            <div class="cashflow-card-head">
+                <h2>Biểu đồ thu và chi (@($"{report.FromMonth:D2}/{report.FromYear:D4}") – @($"{report.ToMonth:D2}/{report.ToYear:D4}"))</h2>
+                <span class="cashflow-unit">Đơn vị: VND · @report.Months.Count tháng</span>
+            </div>
+
+            @if (!report.HasAnyData)
+            {
+                <div class="cashflow-empty-box" role="status">
+                    <p>Chưa có giao dịch thu hoặc chi trong khoảng tháng đã chọn.</p>
+                    <div class="cashflow-empty-actions">
+                        <a class="cashflow-btn-secondary" asp-controller="Transactions" asp-action="CreateIncome">Ghi khoản thu</a>
+                        <a class="cashflow-btn-secondary" asp-controller="Transactions" asp-action="CreateExpense">Ghi khoản chi</a>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="cashflow-legend" aria-hidden="true">
+                    <span><i class="cashflow-swatch cashflow-swatch-income"></i>Thu nhập</span>
+                    <span><i class="cashflow-swatch cashflow-swatch-expense"></i>Chi tiêu</span>
+                </div>
+                <div class="cashflow-canvas-wrap">
+                    <canvas id="cashflow-bar-chart"
+                            role="img"
+                            aria-label="Biểu đồ cột so sánh thu và chi từ @($"{report.FromMonth:D2}/{report.FromYear:D4}") đến @($"{report.ToMonth:D2}/{report.ToYear:D4}")"></canvas>
+                </div>
+            }
+        </article>
+
+        <article class="cashflow-card">
+            <h2>Chi tiết từng tháng</h2>
+            <table class="cashflow-table" aria-label="Bảng tổng hợp thu và chi theo tháng">
+                <thead>
+                    <tr>
+                        <th scope="col">Tháng</th>
+                        <th scope="col" class="num">Thu nhập (VND)</th>
+                        <th scope="col" class="num">Chi tiêu (VND)</th>
+                        <th scope="col" class="num">Chênh lệch (VND)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in report.Months)
+                    {
+                        var rowNetClass = item.ExactNet.Sign > 0
+                            ? "cashflow-income"
+                            : item.ExactNet.Sign < 0
+                                ? "cashflow-expense"
+                                : "";
+                        <tr data-month="@item.MonthLabel"
+                            data-income-value="@item.IncomeChartValue.ToString("R", CultureInfo.InvariantCulture)"
+                            data-expense-value="@item.ExpenseChartValue.ToString("R", CultureInfo.InvariantCulture)"
+                            data-income-label="@item.FormattedIncome ₫"
+                            data-expense-label="@item.FormattedExpense ₫">
+                            <td data-label="Tháng"><strong>@item.MonthLabel</strong></td>
+                            <td data-label="Thu nhập" class="num cashflow-income">@item.FormattedIncome ₫</td>
+                            <td data-label="Chi tiêu" class="num cashflow-expense">@item.FormattedExpense ₫</td>
+                            <td data-label="Chênh lệch" class="num @rowNetClass">@item.FormattedNet ₫</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </article>
+    }
+</section>
+
+@section Scripts {
+    @if (Model.Report?.HasAnyData == true)
+    {
+        <script src="~/lib/chart.js/chart.umd.min.js" asp-append-version="true"></script>
+        <script src="~/js/cashflow-chart.js" asp-append-version="true"></script>
+    }
+}
