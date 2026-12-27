@@ -6,7 +6,7 @@
 | --- | ---: | --- | --- | --- | --- |
 | 5 | 6 | Must | Phạm Anh Dũng | TECH | R1.0 |
 
-Issue: Tạo khi Sprint được chuẩn bị; không giả định số Issue.
+Issue [#46](https://github.com/phamdungx1303-dev/SmartPocket/issues/46) · T047–T049
 
 ## User Story
 Là sinh viên, tôi muốn đặt số tiền và thời hạn mục tiêu để có động lực tích góp.
@@ -17,7 +17,11 @@ Là sinh viên, tôi muốn đặt số tiền và thời hạn mục tiêu đ�
 - [ ] AC03. Danh sách hiện tên, hạn và số tiền; không truy cập mục tiêu người khác.
 
 ## Thiết kế kỹ thuật
-SavingsGoal tên, target >0, deadline hợp lệ; user server, tổng góp từ deposit ban đầu 0.
+PO xác nhận nhóm đã thống nhất schema `SavingsGoals` gồm Id, UserId, Name, TargetAmount, Deadline. Khóa chính Id và khóa thay thế (Id, UserId) cho phép US13 tham chiếu mục tiêu cùng chủ sở hữu. US12 tạo bảng này trong migration `AddSavingsGoals`. US13 quản lý khoản góp bằng migration riêng.
+
+- `GET /SavingsGoals` hiển thị form và danh sách của tài khoản hiện tại, ưu tiên hạn gần nhất. Liên kết từ trang Tài khoản.
+- `POST /SavingsGoals/Create` nhận Form.Name, Form.TargetAmount, Form.Deadline và antiforgery token. Lấy UserId từ Identity. Tên được bỏ khoảng trắng hai đầu, số tiền dùng định dạng VND hiện có. Hạn tính theo ngày lịch của máy chủ như các giao dịch.
+- Khi lưu thành công, chuyển về danh sách để F5 không gửi lại form. Mục tiêu mới có tổng góp ban đầu 0 ₫. US13 sẽ tính tổng từ các khoản góp, US14 hiển thị tiến độ.
 
 Dữ liệu và ràng buộc: [ERD](../data/erd.md), [data dictionary](../data/dictionary.md). MVC/Razor; route/action cụ thể là contract của PR thực thi, không tuyên bố endpoint đã tồn tại. Tất cả truy cập dữ liệu theo UserId xác định server; thay đổi dữ liệu có CSRF. Xem [kiến trúc](../architecture/system.md).
 

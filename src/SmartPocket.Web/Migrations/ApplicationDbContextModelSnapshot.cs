@@ -297,6 +297,41 @@ namespace SmartPocket.Web.Migrations
                     b.ToTable("Categories", (string)null);
                 });
 
+            modelBuilder.Entity("SmartPocket.Web.Models.SavingsGoal", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Deadline")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("TargetAmount")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "UserId");
+
+                    b.HasIndex("UserId", "Deadline");
+
+                    b.ToTable("SavingsGoals", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SavingsGoals_Name", "length(trim(Name)) > 0");
+
+                            t.HasCheckConstraint("CK_SavingsGoals_TargetAmount", "CAST(TargetAmount AS NUMERIC) > 0");
+                        });
+                });
+
             modelBuilder.Entity("SmartPocket.Web.Models.Transaction", b =>
                 {
                     b.Property<int>("Id")
@@ -415,6 +450,15 @@ namespace SmartPocket.Web.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SmartPocket.Web.Models.SavingsGoal", b =>
+                {
+                    b.HasOne("SmartPocket.Web.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SmartPocket.Web.Models.Transaction", b =>
