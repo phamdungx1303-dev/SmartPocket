@@ -1,0 +1,67 @@
+@model SavingsGoalViewModel
+@{
+    ViewData["Title"] = "Mục tiêu tiết kiệm";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/savings-goals.css" asp-append-version="true" />
+}
+
+<section class="savings-goals">
+    <h1>Mục tiêu tiết kiệm</h1>
+    @if (TempData["SavingsGoalSuccess"] is string message)
+    {
+        <p class="goal-success" role="status">@message</p>
+    }
+    <div class="goals-grid">
+        <form asp-action="Create" method="post" class="goal-form">
+            <h2>Tạo mục tiêu</h2>
+            <label asp-for="Form.Name"></label>
+            <input asp-for="Form.Name" placeholder="Ví dụ: Laptop" required />
+            <span asp-validation-for="Form.Name" role="alert"></span>
+
+            <label asp-for="Form.TargetAmount"></label>
+            <input asp-for="Form.TargetAmount" inputmode="decimal" placeholder="5.000.000" required />
+            <span asp-validation-for="Form.TargetAmount" role="alert"></span>
+
+            <label asp-for="Form.Deadline"></label>
+            <input asp-for="Form.Deadline" type="date" asp-format="{0:yyyy-MM-dd}"
+                   min="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+            <span asp-validation-for="Form.Deadline" role="alert"></span>
+            <button type="submit" class="status-link">Lưu mục tiêu</button>
+        </form>
+
+        <section class="goal-list" aria-labelledby="goal-list-heading">
+            <h2 id="goal-list-heading">Mục tiêu của bạn</h2>
+            @if (Model.Goals.Count == 0)
+            {
+                <p role="status">Chưa có mục tiêu tiết kiệm. Hãy tạo mục tiêu đầu tiên của bạn.</p>
+            }
+            else
+            {
+                <ul>
+                    @foreach (var goal in Model.Goals)
+                    {
+                        <li>
+                            <h3>@goal.Name</h3>
+                            <dl>
+                                <div>
+                                    <dt>Số tiền mục tiêu</dt>
+                                    <dd>@ExactDecimal.FromDecimal(goal.TargetAmount).FormatVnd() ₫</dd>
+                                </div>
+                                <div>
+                                    <dt>Đã góp</dt>
+                                    <dd>@ExactDecimal.FromDecimal(goal.TotalContributed).FormatVnd() ₫</dd>
+                                </div>
+                                <div>
+                                    <dt>Hạn hoàn thành</dt>
+                                    <dd><time datetime="@goal.Deadline.ToString("yyyy-MM-dd")">@goal.Deadline.ToString("dd/MM/yyyy")</time></dd>
+                                </div>
+                            </dl>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+</section>

@@ -16,8 +16,8 @@
 | Budget | Id, UserId, CategoryId | int, string, int / yes | PK, FK `AspNetUsers.Id` (`Restrict`); composite FK `(CategoryId, UserId, CategoryType)` → `Categories(Id, UserId, Type)` (`Restrict`) |
 | Budget | CategoryType | enum / yes | lưu `TEXT` max 16, cố định `'Expense'` (`CK_Budgets_CategoryType`) |
 | Budget | MonthStart, LimitAmount | date, decimal / yes | SQLite `TEXT`; `MonthStart` ngày 1 (`CK_Budgets_MonthStart`: `substr(MonthStart, 9, 2) = '01'`); `LimitAmount > 0` (`CK_Budgets_LimitAmount`); unique `IX_Budgets_UserId_CategoryId_MonthStart` |
-| SavingsGoal | Id, UserId | int, string / yes | PK/FK owner |
-| SavingsGoal | Name, TargetAmount, Deadline | string, decimal, date / yes | tên bắt buộc, target >0, deadline không trước hôm nay |
+| SavingsGoal | Id, UserId | int, string / yes | Id là PK, UserId tham chiếu `AspNetUsers.Id` (Restrict), khóa thay thế (Id, UserId) cho US13 |
+| SavingsGoal | Name, TargetAmount, Deadline | string, decimal, date / yes | SQLite TEXT, tên bắt buộc, target >0, deadline không trước ngày tạo theo lịch máy chủ |
 | SavingsDeposit | Id, UserId, SavingsGoalId | int, string, int / yes | cùng owner |
 | SavingsDeposit | Amount, CreatedAt, RequestKey | decimal, datetime, string / yes | >0, timestamp thống nhất, unique request key theo owner đề xuất |
 
