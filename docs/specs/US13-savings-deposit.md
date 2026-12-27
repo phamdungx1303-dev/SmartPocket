@@ -17,9 +17,10 @@ Là sinh viên, tôi muốn phân bổ tiền khả dụng vào mục tiêu ti�
 - [ ] AC03. Từ chối số không/âm, ID người khác, số dư thiếu; tránh ghi kép.
 
 ## Thiết kế kỹ thuật (đã thống nhất T050)
-PO (`@phamdungx1303-dev`) đã xác nhận đề xuất **T050** (sau comment [#issuecomment-8114000665](https://github.com/phamdungx1303-dev/SmartPocket/issues/47#issuecomment-8114000665)):
+PO (`@phamdungx1303-dev`) đã xác nhận đề xuất **T050** và bổ sung quy tắc giao dịch tương lai trong review PR #51 (`#pullrequestreview-6519833394`, nối tiếp comment [#issuecomment-8114000665](https://github.com/phamdungx1303-dev/SmartPocket/issues/47#issuecomment-8114000665)):
 
-- **Công thức số dư khả dụng:** `Available = Tổng Thu (Income) - Tổng Chi (Expense) - Tổng Góp (SavingsDeposits)` tính theo đúng `UserId` lấy từ server, phạm vi **toàn kỳ**, số dư đầu kỳ mặc định `0 ₫`. Tính toán hoàn toàn bằng `ExactDecimal` (`BigInteger` + `Scale`) để tránh tràn `decimal` trên SQLite.
+- **Công thức số dư khả dụng:** `Available = Tổng Thu (Income, OccurredOn <= today) - Tổng Chi (Expense, OccurredOn <= today) - Tổng Góp (SavingsDeposits)` tính theo đúng `UserId` lấy từ server, `today` theo lịch máy chủ, số dư đầu kỳ mặc định `0 ₫`. Cả khoản **Thu tương lai** và **Chi tương lai** (`OccurredOn > today`) đều chưa tính vào số dư khả dụng cho tới ngày phát sinh. Tính toán hoàn toàn bằng `ExactDecimal` (`BigInteger` + `Scale`) để tránh tràn `decimal` trên SQLite.
+- **Kiểm tra chính xác số tiền nhập (không làm tròn lặng lẽ):** `VndAmountParser.ParsePositive` kiểm tra khả năng biểu diễn chính xác qua `ExactDecimal.TryToDecimal` trước khi lưu; từ chối đầu vào vượt độ chính xác (ví dụ `1.000.000,000000000000000000000001`) kèm lỗi inline gần trường số tiền, giữ nguyên số dư và số bản ghi.
 - **Không ghi kép:** Tiền góp chỉ lưu trong `SavingsDeposits`, không tạo bản ghi `Transaction (Expense)`.
 - **Edge cases:** Cho phép góp tiếp kể cả khi mục tiêu đã đạt hoặc vượt `TargetAmount` (khớp US14) miễn `Amount > 0` và `Amount <= Available`. Nếu tổng Chi + Góp vượt Thu, hiển thị `Available` thực tế (có thể âm) và từ chối khoản góp mới.
 - **Schema & Migration `20261227065010_AddSavingsDeposits`:**
@@ -41,14 +42,14 @@ Banner **Số dư khả dụng**, thông báo thành công/nhắc trùng/lỗi c
 - Kết quả: Đạt (`SavingsDepositTests.Deposit_UpdatesGoalContributionAndAvailableBalanceAfterReload_WithoutCreatingExpense` và UAT Chrome).
 
 ### TC-US13-02 — Negative/Sec (AC03)
-- Given: Góp `""`, `0`, `-1`, `abc`, `1.100.000` (vượt số dư 1.000.000 ₫), goal u2 (kèm tamper payload), thiếu CSRF token, submit lặp cùng `RequestKey` (cùng và khác số tiền).
+- Given: Góp `""`, `0`, `-1`, `abc`, `1.100.000` (vượt số dư 1.000.000 ₫), `1.000.000,000000000000000000000001` (vượt độ chính xác `decimal`), `1.000.000,0000000000000000000001` (vượt số dư cực nhỏ), giao dịch Thu/Chi ngày tương lai (`OccurredOn > today`), goal u2 (kèm tamper payload), thiếu CSRF token, submit lặp cùng `RequestKey` (cùng và khác số tiền).
 - When: Thử từng request.
-- Then: Không ghi sai; thiếu CSRF trả `400`; request lặp không nhân đôi bản ghi; user khác vẫn dùng độc lập cùng chuỗi `RequestKey`.
+- Then: Không ghi sai hoặc làm tròn lặng lẽ; giao dịch tương lai không làm thay đổi số dư khả dụng; thiếu CSRF trả `400`; request lặp không nhân đôi bản ghi; user khác vẫn dùng độc lập cùng chuỗi `RequestKey`.
 - Kết quả: Đạt (`SavingsDepositTests`).
 
 ### Hồi quy và minh chứng
 - Build Release: `0 Warning(s)`, `0 Error(s)`.
-- Test tự động: **205/205 pass**, `0 Failed`, `0 Skipped` (gồm 185 test cũ + 20 test mới trong `SavingsDepositTests`: `TC-US13-01`, `TC-US13-02`, khách chưa đăng nhập `302`, thiếu CSRF `400`, tamper payload, 2 request đồng thời `600.000 ₫` trên số dư `1.000.000 ₫` tuần tự hóa qua `BEGIN IMMEDIATE` → 1 thành công + 1 từ chối, 2 request đồng thời cùng `RequestKey` → 1 thành công + 1 báo trùng, góp vượt mục tiêu + tiền lẻ VND, số dư âm, chống tràn `decimal.MaxValue + 1`, ràng buộc CHECK/FK/unique SQLite, và nâng cấp migration từ `AddSavingsGoals` → `AddSavingsDeposits` không còn pending model changes). TRX local: `tests/SmartPocket.Tests/TestResults/US13-local.trx` (gitignored).
+- Test tự động: **210/210 pass**, `0 Failed`, `0 Skipped` (gồm 185 test cũ + 25 test mới trong `SavingsDepositTests`: `TC-US13-01`, `TC-US13-02`, lọc Thu/Chi tương lai `OccurredOn <= today`, từ chối đầu vào vượt độ chính xác `decimal` không làm tròn, từ chối vượt số dư cực nhỏ `1.000.000,0000000000000000000001`, chấp nhận số 0 thừa sau dấu phẩy, khách chưa đăng nhập `302`, thiếu CSRF `400`, tamper payload, 2 request đồng thời `600.000 ₫` trên số dư `1.000.000 ₫` tuần tự hóa qua `BEGIN IMMEDIATE` → 1 thành công + 1 từ chối, 2 request đồng thời cùng `RequestKey` → 1 thành công + 1 báo trùng, góp vượt mục tiêu + tiền lẻ VND, số dư âm, chống tràn `decimal.MaxValue + 1`, ràng buộc CHECK/FK/unique SQLite, và nâng cấp migration từ `AddSavingsGoals` → `AddSavingsDeposits` không còn pending model changes). TRX local: `tests/SmartPocket.Tests/TestResults/US13-local.trx` (gitignored).
 - UAT Chrome trên bản publish (`Production`, SQLite tạm riêng, `http://127.0.0.1:5183`):
   - `/health` trả `200`; khách truy cập `/SavingsGoals` bị chuyển `302` về `/Account/Login`.
   - Desktop `1280×800`: đăng ký `uat_us13`, tạo danh mục `Lương`, ghi thu `1.000.000 ₫`, mở `/SavingsGoals` (hiển thị `1.000.000 ₫`), tạo mục tiêu `Laptop` (`5.000.000 ₫`, `31/12/2027`), góp `400.000 ₫` (`Đã góp: 400.000 ₫`, `Số dư khả dụng: 600.000 ₫`), F5 giữ nguyên không ghi lặp, thử góp `700.000 ₫` hiện lỗi `Số dư khả dụng không đủ. Hiện còn 600.000 ₫.` và số dư giữ nguyên.

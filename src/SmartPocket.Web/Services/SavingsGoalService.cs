@@ -81,9 +81,10 @@ public sealed class SavingsGoalService(ApplicationDbContext database)
             return ExactDecimal.Zero;
         }
 
-        // Available = Total Income - Total Expense - Total Savings Deposits (all-time, opening balance 0 VND).
+        // Available = Total Income - Total Expense (through today, server local date) - Total Savings Deposits (opening balance 0 VND).
+        var today = DateOnly.FromDateTime(DateTime.Today);
         var transactionRows = await database.Transactions.AsNoTracking()
-            .Where(tx => tx.UserId == userId)
+            .Where(tx => tx.UserId == userId && tx.OccurredOn <= today)
             .Select(tx => new { tx.Type, tx.Amount })
             .ToListAsync(cancellationToken);
 

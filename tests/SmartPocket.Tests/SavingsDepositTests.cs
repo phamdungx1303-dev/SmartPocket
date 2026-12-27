@@ -436,7 +436,106 @@ public class SavingsDepositTests : AuthenticatedWebTests
         }
     }
 
-    private async Task SeedTransactionAsync(string userId, TransactionType type, decimal amount, string categoryName)
+    [Fact]
+    public async Task Deposit_IgnoresFutureIncomeAndFutureExpense_IncludesToday()
+    {
+        using var client = CreateClient();
+        var userId = await RegisterAndSignInAsync(client, "student");
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        await SeedTransactionAsync(userId, TransactionType.Income, 300_000m, "Lương hôm nay", today);
+        await SeedTransactionAsync(userId, TransactionType.Income, 1_000_000m, "Lương ngày mai", today.AddDays(1));
+        await SeedTransactionAsync(userId, TransactionType.Income, 1_000_000m, "Lương tương lai", new DateOnly(2027, 12, 31));
+        await SeedTransactionAsync(userId, TransactionType.Expense, 200_000m, "Chi ngày mai", today.AddDays(1));
+        var goal = await CreateGoalViaHttpAsync(client, userId, "Laptop", "5.000.000", "2027-12-31");
+
+        var initialHtml = WebUtility.HtmlDecode(await client.GetStringAsync(ListPath));
+        Assert.Contains("300.000 ₫", initialHtml);
+        Assert.DoesNotContain("1.300.000 ₫", initialHtml);
+        Assert.DoesNotContain("100.000 ₫", initialHtml);
+
+        using var rejected = await SubmitDepositAsync(client, goal.Id, "400.000", Guid.NewGuid().ToString("N"));
+        Assert.Equal(HttpStatusCode.OK, rejected.StatusCode);
+        var errorHtml = WebUtility.HtmlDecode(await rejected.Content.ReadAsStringAsync());
+        Assert.Contains("Số dư khả dụng không đủ. Hiện còn 300.000 ₫.", errorHtml);
+
+        await using (var db = _database.CreateContext())
+        {
+            Assert.Empty(await db.SavingsDeposits.AsNoTracking().ToListAsync());
+        }
+
+        using var accepted = await SubmitDepositAsync(client, goal.Id, "300.000", Guid.NewGuid().ToString("N"));
+        Assert.Equal(HttpStatusCode.Redirect, accepted.StatusCode);
+
+        var afterHtml = WebUtility.HtmlDecode(await client.GetStringAsync(ListPath));
+        Assert.Contains("300.000 ₫", afterHtml);
+        Assert.Contains(">0 ₫<", afterHtml);
+
+        await using var finalDb = _database.CreateContext();
+        var available = await new SavingsGoalService(finalDb).GetAvailableBalanceAsync(userId, CancellationToken.None);
+        Assert.Equal(0, available.CompareTo(ExactDecimal.Zero));
+    }
+
+    [Theory]
+    [InlineData("1.000.000,000000000000000000000001")]
+    [InlineData("0,00000000000000000000000000001")]
+    [InlineData("79228162514264337593543950336")]
+    public async Task Deposit_RejectsPrecisionOverflowWithoutRoundingOrChangingBalance(string amount)
+    {
+        using var client = CreateClient();
+        var userId = await RegisterAndSignInAsync(client, "student");
+        await SeedTransactionAsync(userId, TransactionType.Income, 1_000_000m, "Lương");
+        var goal = await CreateGoalViaHttpAsync(client, userId, "Laptop", "5.000.000", "2027-12-31");
+
+        using var response = await SubmitDepositAsync(client, goal.Id, amount, Guid.NewGuid().ToString("N"));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        Assert.Contains("data-valmsg-for=\"Deposit.Amount\"", html);
+        Assert.Contains("vượt quá độ chính xác", html);
+        Assert.Contains("1.000.000 ₫", html);
+
+        await using var db = _database.CreateContext();
+        Assert.Empty(await db.SavingsDeposits.AsNoTracking().ToListAsync());
+        var available = await new SavingsGoalService(db).GetAvailableBalanceAsync(userId, CancellationToken.None);
+        Assert.Equal(0, available.CompareTo(ExactDecimal.FromDecimal(1_000_000m)));
+    }
+
+    [Fact]
+    public async Task Deposit_RejectsTinyExactExcessOverBalance_AndAllowsExactTrailingZeros()
+    {
+        using var client = CreateClient();
+        var userId = await RegisterAndSignInAsync(client, "student");
+        await SeedTransactionAsync(userId, TransactionType.Income, 1_000_000m, "Lương");
+        var goal = await CreateGoalViaHttpAsync(client, userId, "Laptop", "5.000.000", "2027-12-31");
+
+        // 29 significant digits -> fits losslessly in decimal and is strictly greater than 1.000.000.
+        using var excess = await SubmitDepositAsync(
+            client, goal.Id, "1.000.000,0000000000000000000001", Guid.NewGuid().ToString("N"));
+        Assert.Equal(HttpStatusCode.OK, excess.StatusCode);
+        var excessHtml = WebUtility.HtmlDecode(await excess.Content.ReadAsStringAsync());
+        Assert.Contains("Số dư khả dụng không đủ", excessHtml);
+
+        await using (var db = _database.CreateContext())
+        {
+            Assert.Empty(await db.SavingsDeposits.AsNoTracking().ToListAsync());
+            var available = await new SavingsGoalService(db).GetAvailableBalanceAsync(userId, CancellationToken.None);
+            Assert.Equal(0, available.CompareTo(ExactDecimal.FromDecimal(1_000_000m)));
+        }
+
+        // Trailing zeros equal exact 1.000.000 -> accepted.
+        using var exact = await SubmitDepositAsync(
+            client, goal.Id, "1.000.000,000000000000000000000000000000", Guid.NewGuid().ToString("N"));
+        Assert.Equal(HttpStatusCode.Redirect, exact.StatusCode);
+
+        await using var finalDb = _database.CreateContext();
+        var deposit = Assert.Single(await finalDb.SavingsDeposits.AsNoTracking().ToListAsync());
+        Assert.Equal(1_000_000m, deposit.Amount);
+        var finalAvailable = await new SavingsGoalService(finalDb).GetAvailableBalanceAsync(userId, CancellationToken.None);
+        Assert.Equal(0, finalAvailable.CompareTo(ExactDecimal.Zero));
+    }
+
+    private async Task SeedTransactionAsync(
+        string userId, TransactionType type, decimal amount, string categoryName, DateOnly? occurredOn = null)
     {
         await using var db = _database.CreateContext();
         var category = await db.Categories
@@ -462,7 +561,7 @@ public class SavingsDepositTests : AuthenticatedWebTests
             CategoryId = category.Id,
             Type = type,
             Amount = amount,
-            OccurredOn = DateOnly.FromDateTime(DateTime.Today),
+            OccurredOn = occurredOn ?? DateOnly.FromDateTime(DateTime.Today),
             Note = "Seed"
         });
         await db.SaveChangesAsync();

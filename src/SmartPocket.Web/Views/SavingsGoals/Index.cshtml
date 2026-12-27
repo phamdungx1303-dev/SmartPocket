@@ -13,7 +13,7 @@
     <section class="available-summary" aria-labelledby="available-balance-heading">
         <div>
             <h2 id="available-balance-heading">Số dư khả dụng</h2>
-            <p class="available-caption">Tổng thu − Tổng chi − Tổng đã góp mục tiêu (toàn kỳ)</p>
+            <p class="available-caption">Tổng thu − Tổng chi (đến hết hôm nay) − Tổng đã góp mục tiêu</p>
         </div>
         <strong class="available-amount @(Model.AvailableBalance.Sign < 0 ? "available-amount--negative" : string.Empty)">@Model.AvailableBalance.FormatVnd() ₫</strong>
     </section>

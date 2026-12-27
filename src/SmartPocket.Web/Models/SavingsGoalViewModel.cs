@@ -56,14 +56,22 @@ public sealed class SavingsGoalDepositForm : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (!VndAmountParser.TryParsePositive(Amount, out var parsed))
+        switch (VndAmountParser.ParsePositive(Amount, out var parsed))
         {
-            yield return new ValidationResult(
-                "Số tiền góp phải lớn hơn 0 VND. Ví dụ 400.000.", [nameof(Amount)]);
-        }
-        else
-        {
-            AmountVnd = parsed;
+            case VndAmountParseStatus.PrecisionOverflow:
+                yield return new ValidationResult(
+                    "Số tiền góp vượt quá độ chính xác hỗ trợ (tối đa 28 chữ số có nghĩa hoặc 28 chữ số thập phân).",
+                    [nameof(Amount)]);
+                break;
+
+            case VndAmountParseStatus.InvalidFormat:
+                yield return new ValidationResult(
+                    "Số tiền góp phải lớn hơn 0 VND. Ví dụ 400.000.", [nameof(Amount)]);
+                break;
+
+            case VndAmountParseStatus.Valid:
+                AmountVnd = parsed;
+                break;
         }
 
         if (SavingsGoalId <= 0)
