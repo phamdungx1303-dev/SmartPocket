@@ -11,6 +11,13 @@ public enum BudgetAlertLevel
     Exceeded = 2
 }
 
+public enum VndAmountParseStatus
+{
+    Valid = 0,
+    InvalidFormat = 1,
+    PrecisionOverflow = 2
+}
+
 public static partial class VndAmountParser
 {
     private static readonly CultureInfo ViCulture = CultureInfo.GetCultureInfo("vi-VN");
@@ -18,27 +25,51 @@ public static partial class VndAmountParser
     [GeneratedRegex(@"^(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)(?:,[0-9]+)?$")]
     private static partial Regex VndPattern();
 
-    public static bool TryParsePositive(string? raw, out decimal amount)
+    public static VndAmountParseStatus ParsePositive(string? raw, out decimal amount)
     {
         amount = 0m;
         var input = raw?.Trim() ?? string.Empty;
         if (!VndPattern().IsMatch(input))
         {
-            return false;
+            return VndAmountParseStatus.InvalidFormat;
         }
 
-        if (!decimal.TryParse(
-                input,
-                NumberStyles.AllowThousands | NumberStyles.AllowDecimalPoint,
-                ViCulture,
-                out var parsed) || parsed <= 0m)
+        var parts = input.Split(',', 2);
+        var intPart = parts[0].Replace(".", string.Empty, StringComparison.Ordinal);
+        var fracPart = parts.Length == 2 ? parts[1] : string.Empty;
+
+        var sigInt = intPart.TrimStart('0');
+        var sigFrac = fracPart.TrimEnd('0');
+
+        if (sigInt.Length == 0 && sigFrac.Length == 0)
         {
-            return false;
+            return VndAmountParseStatus.InvalidFormat;
+        }
+
+        if (sigFrac.Length > 28)
+        {
+            return VndAmountParseStatus.PrecisionOverflow;
+        }
+
+        var significantDigits = (sigInt + sigFrac).TrimStart('0');
+        if (significantDigits.Length > 29)
+        {
+            return VndAmountParseStatus.PrecisionOverflow;
+        }
+
+        var unscaled = BigInteger.Parse(significantDigits, CultureInfo.InvariantCulture);
+        var exact = new ExactDecimal(unscaled, sigFrac.Length);
+        if (!exact.TryToDecimal(out var parsed) || parsed <= 0m)
+        {
+            return VndAmountParseStatus.PrecisionOverflow;
         }
 
         amount = parsed;
-        return true;
+        return VndAmountParseStatus.Valid;
     }
+
+    public static bool TryParsePositive(string? raw, out decimal amount) =>
+        ParsePositive(raw, out amount) == VndAmountParseStatus.Valid;
 
     public static string FormatLargePercentage(decimal spent, decimal limit) =>
         FormatLargePercentage(ExactDecimal.FromDecimal(spent), ExactDecimal.FromDecimal(limit));

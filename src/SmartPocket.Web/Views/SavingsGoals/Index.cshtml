@@ -9,10 +9,28 @@
 
 <section class="savings-goals">
     <h1>Mục tiêu tiết kiệm</h1>
+
+    <section class="available-summary" aria-labelledby="available-balance-heading">
+        <div>
+            <h2 id="available-balance-heading">Số dư khả dụng</h2>
+            <p class="available-caption">Tổng thu − Tổng chi (đến hết hôm nay) − Tổng đã góp mục tiêu</p>
+        </div>
+        <strong class="available-amount @(Model.AvailableBalance.Sign < 0 ? "available-amount--negative" : string.Empty)">@Model.AvailableBalance.FormatVnd() ₫</strong>
+    </section>
+
     @if (TempData["SavingsGoalSuccess"] is string message)
     {
         <p class="goal-success" role="status">@message</p>
     }
+    @if (TempData["SavingsGoalNotice"] is string notice)
+    {
+        <p class="goal-notice" role="status">@notice</p>
+    }
+    @if (!string.IsNullOrEmpty(Model.DepositGeneralError))
+    {
+        <p class="goal-error" role="alert">@Model.DepositGeneralError</p>
+    }
+
     <div class="goals-grid">
         <form asp-action="Create" method="post" class="goal-form">
             <h2>Tạo mục tiêu</h2>
@@ -42,22 +60,44 @@
                 <ul>
                     @foreach (var goal in Model.Goals)
                     {
+                        var isErrorGoal = Model.ActiveDeposit?.SavingsGoalId == goal.Id;
+                        var activeAmount = isErrorGoal ? Model.ActiveDeposit?.Amount : null;
                         <li>
                             <h3>@goal.Name</h3>
                             <dl>
                                 <div>
                                     <dt>Số tiền mục tiêu</dt>
-                                    <dd>@ExactDecimal.FromDecimal(goal.TargetAmount).FormatVnd() ₫</dd>
+                                    <dd>@goal.FormattedTargetAmount ₫</dd>
                                 </div>
                                 <div>
                                     <dt>Đã góp</dt>
-                                    <dd>@ExactDecimal.FromDecimal(goal.TotalContributed).FormatVnd() ₫</dd>
+                                    <dd>@goal.FormattedTotalContributed ₫</dd>
                                 </div>
                                 <div>
                                     <dt>Hạn hoàn thành</dt>
                                     <dd><time datetime="@goal.Deadline.ToString("yyyy-MM-dd")">@goal.Deadline.ToString("dd/MM/yyyy")</time></dd>
                                 </div>
                             </dl>
+                            <form asp-action="Deposit" method="post" class="deposit-form">
+                                <input type="hidden" name="Deposit.SavingsGoalId" value="@goal.Id" />
+                                <input type="hidden" name="Deposit.RequestKey" value="@Model.DepositRequestKeys[goal.Id]" />
+                                <label for="deposit-amount-@goal.Id">Góp thêm vào mục tiêu (VND)</label>
+                                <div class="deposit-row">
+                                    <input id="deposit-amount-@goal.Id"
+                                           name="Deposit.Amount"
+                                           type="text"
+                                           inputmode="decimal"
+                                           placeholder="400.000"
+                                           value="@activeAmount"
+                                           class="@(isErrorGoal && !string.IsNullOrEmpty(Model.DepositAmountError) ? "input-validation-error" : string.Empty)"
+                                           required />
+                                    <button type="submit" class="deposit-submit">Góp tiền</button>
+                                </div>
+                                @if (isErrorGoal && !string.IsNullOrEmpty(Model.DepositAmountError))
+                                {
+                                    <span class="field-validation-error" data-valmsg-for="Deposit.Amount" role="alert">@Model.DepositAmountError</span>
+                                }
+                            </form>
                         </li>
                     }
                 </ul>
