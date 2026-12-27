@@ -49,6 +49,31 @@ public static partial class VndAmountParser
         return percent.ToString(CultureInfo.InvariantCulture);
     }
 
+    public static string FormatUtilizationPercent(
+        decimal? utilizationPercent,
+        decimal spent,
+        decimal limit,
+        BudgetAlertLevel alertLevel)
+    {
+        if (!utilizationPercent.HasValue)
+        {
+            return $"{FormatLargePercentage(spent, limit)}%";
+        }
+
+        var formatted = utilizationPercent.Value.ToString("0.##", ViCulture);
+        if (alertLevel == BudgetAlertLevel.None && formatted == "80")
+        {
+            return "< 80%";
+        }
+
+        if (alertLevel == BudgetAlertLevel.Near && formatted == "100")
+        {
+            return "< 100%";
+        }
+
+        return $"{formatted}%";
+    }
+
     private static (BigInteger Unscaled, int Scale) GetParts(decimal amount)
     {
         var bits = decimal.GetBits(amount);

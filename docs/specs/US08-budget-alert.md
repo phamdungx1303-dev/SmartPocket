@@ -38,7 +38,7 @@ Thông báo trong app có chữ và màu tương phản cao, `overflow-wrap: any
 Ngày 26/12/2026 trên nhánh `feature/US08-budget-alert` (từ `develop` `34e7e75`):
 - `dotnet restore SmartPocket.slnx` → đạt.
 - `dotnet build SmartPocket.slnx --configuration Release --no-restore` → `0 Warning(s)`, `0 Error(s)`.
-- `dotnet test SmartPocket.slnx --configuration Release --no-build --no-restore --logger "trx;LogFileName=US08-local.trx"` → **132/132 passed** (`0 failed`, `0 skipped`, `17 s`), gồm **15 test cases** mới trong `tests/SmartPocket.Tests/BudgetAlertsTests.cs`.
+- `dotnet test SmartPocket.slnx --configuration Release --no-build --no-restore --logger "trx;LogFileName=US08-local.trx"` → **140/140 passed** (`0 failed`, `0 skipped`, `19 s`), gồm **23 test cases** mới trong `tests/SmartPocket.Tests/BudgetAlertsTests.cs`.
 - HTTP smoke (Release, SQLite tạm): `GET /health` → `200`, `GET /Budgets` (chưa đăng nhập) → `302` tới `/Account/Login?ReturnUrl=%2FBudgets`.
 
 ### TC-US08-01 — Unit (AC01–02)
@@ -52,7 +52,7 @@ Ngày 26/12/2026 trên nhánh `feature/US08-budget-alert` (từ `develop` `34e7e
 - When: Sửa chi xuống 79k rồi xóa.
 - Then: Alert mất, tháng/u2 không đổi.
 - Kết quả local: Đạt (`Alerts_CreateEditAndDeleteExpense_UpdatesAlertsAndIsolatesMonthsAndUsers` kiểm tra đủ luồng ghi `80.000` → hiện cảnh báo trên receipt và `/Budgets` → thêm thu `500.000` không làm đổi cảnh báo → sửa xuống `79.000` mất cảnh báo → sửa `100.000` đạt hạn mức → sửa `101.000` vượt hạn mức → xóa về `0 ₫` mất cảnh báo → tháng `11/2026` và tài khoản `u2` giữ nguyên).
-- Kiểm tra bổ sung: không đặt hạn mức không hiện cảnh báo, mã hóa HTML chống XSS trên tên danh mục ở banner và receipt, tỷ lệ vượt miền `decimal.MaxValue / 1` không lỗi 500.
+- Kiểm tra bổ sung: không đặt hạn mức không hiện cảnh báo, mã hóa HTML chống XSS trên tên danh mục ở banner và receipt, tỷ lệ cực đại `decimal.MaxValue / 1` không lỗi 500, `GetCategoryAlertAsync` lọc riêng `Budget`/`CategoryId` để danh mục khác tràn tổng chi (`Travel` `decimal.MaxValue + 1`) không làm HTTP 500 trang xác nhận `Food` (`ExpenseReceipt_UnrelatedCategoryOverflow_StillReturns200ForBudgetedAndUnbudgetedCategories`), và định dạng chung `VndAmountParser.FormatUtilizationPercent` hiển thị `< 80%` / `< 100%` khi giá trị sát ngưỡng bị làm tròn qua biên ở cả banner `/Budgets`, dòng tiến độ và trang xác nhận (`Alerts_SubThresholdRounding_DisplaysConsistentLessThanLabelsAcrossAllViews`, `FormatUtilizationPercent_NearThresholds_NeverContradictsAlertLevel`).
 
 ## Ngoài phạm vi
 Không email/SMS/push; không tạo alert sai owner/tháng; không thêm bảng DB mới.

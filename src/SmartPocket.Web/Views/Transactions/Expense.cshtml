@@ -22,8 +22,8 @@
     {
         var isExceededAlert = alert.Level == BudgetAlertLevel.Exceeded;
         var monthLabel = $"{alert.Month:D2}/{alert.Year:D4}";
-        var percentText = alert.UtilizationPercent?.ToString("0.##", culture)
-            ?? VndAmountParser.FormatLargePercentage(alert.SpentAmount, alert.LimitAmount);
+        var percentText = VndAmountParser.FormatUtilizationPercent(
+            alert.UtilizationPercent, alert.SpentAmount, alert.LimitAmount, alert.Level);
         var badge = !isExceededAlert
             ? "Cảnh báo gần ngưỡng"
             : alert.IsOverLimit
@@ -37,11 +37,11 @@
             <p>
                 @if (!isExceededAlert)
                 {
-                    <text>@alert.CategoryName đã chi @spentText ₫ / @limitText ₫ (@percentText%) trong tháng @monthLabel.</text>
+                    <text>@alert.CategoryName đã chi @spentText ₫ / @limitText ₫ (@percentText) trong tháng @monthLabel.</text>
                 }
                 else if (alert.IsOverLimit)
                 {
-                    <text>@alert.CategoryName đã chi @spentText ₫ / @limitText ₫ (@percentText%), vượt @overText ₫ trong tháng @monthLabel.</text>
+                    <text>@alert.CategoryName đã chi @spentText ₫ / @limitText ₫ (@percentText), vượt @overText ₫ trong tháng @monthLabel.</text>
                 }
                 else
                 {

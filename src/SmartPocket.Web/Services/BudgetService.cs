@@ -220,8 +220,63 @@ public sealed class BudgetService(
             return null;
         }
 
-        var alerts = await GetMonthlyAlertsAsync(userId, year, month, cancellationToken);
-        return alerts.SingleOrDefault(alert => alert.CategoryId == categoryId);
+        var start = new DateOnly(year, month, 1);
+        var budget = await database.Budgets
+            .AsNoTracking()
+            .Where(b =>
+                b.UserId == userId &&
+                b.CategoryId == categoryId &&
+                b.CategoryType == TransactionType.Expense &&
+                b.MonthStart == start)
+            .Select(b => new
+            {
+                b.CategoryId,
+                CategoryName = b.Category.Name,
+                b.LimitAmount
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (budget is null || budget.LimitAmount <= 0m)
+        {
+            return null;
+        }
+
+        var end = new DateOnly(year, month, DateTime.DaysInMonth(year, month));
+        var spent = await database.Transactions
+            .AsNoTracking()
+            .Where(t =>
+                t.UserId == userId &&
+                t.Type == TransactionType.Expense &&
+                t.CategoryId == categoryId &&
+                t.OccurredOn >= start &&
+                t.OccurredOn <= end)
+            .SumAsync(t => t.Amount, cancellationToken);
+
+        var level = VndAmountParser.EvaluateBudgetAlert(budget.LimitAmount, spent);
+        if (level == BudgetAlertLevel.None)
+        {
+            return null;
+        }
+
+        decimal? utilizationPercent;
+        try
+        {
+            utilizationPercent = spent / budget.LimitAmount * 100m;
+        }
+        catch (OverflowException)
+        {
+            utilizationPercent = null;
+        }
+
+        return new BudgetAlertItemDto(
+            budget.CategoryId,
+            budget.CategoryName,
+            year,
+            month,
+            budget.LimitAmount,
+            spent,
+            utilizationPercent,
+            level);
     }
 
     public async Task<BudgetUpsertResult> UpsertAsync(

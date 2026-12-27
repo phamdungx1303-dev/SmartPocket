@@ -37,6 +37,128 @@ public class BudgetAlertsTests : AuthenticatedWebTests
         Assert.Equal(BudgetAlertLevel.None, VndAmountParser.EvaluateBudgetAlert(decimal.MaxValue, 1m));
     }
 
+    [Theory]
+    [InlineData("79999.99", "100000", BudgetAlertLevel.None, "< 80%")]
+    [InlineData("80000", "100000", BudgetAlertLevel.Near, "80%")]
+    [InlineData("99999.99", "100000", BudgetAlertLevel.Near, "< 100%")]
+    [InlineData("100000", "100000", BudgetAlertLevel.Exceeded, "100%")]
+    [InlineData("101000", "100000", BudgetAlertLevel.Exceeded, "101%")]
+    public void FormatUtilizationPercent_NearThresholds_NeverContradictsAlertLevel(
+        string spentText,
+        string limitText,
+        BudgetAlertLevel level,
+        string expected)
+    {
+        var spent = decimal.Parse(spentText, System.Globalization.CultureInfo.InvariantCulture);
+        var limit = decimal.Parse(limitText, System.Globalization.CultureInfo.InvariantCulture);
+        var percent = spent / limit * 100m;
+
+        Assert.Equal(expected, VndAmountParser.FormatUtilizationPercent(percent, spent, limit, level));
+    }
+
+    [Fact]
+    public void FormatUtilizationPercent_OverflowRatio_ReturnsExactIntegerPercentage()
+    {
+        Assert.Equal(
+            "7922816251426433759354395033500%",
+            VndAmountParser.FormatUtilizationPercent(null, decimal.MaxValue, 1m, BudgetAlertLevel.Exceeded));
+    }
+
+    [Fact]
+    public async Task ExpenseReceipt_UnrelatedCategoryOverflow_StillReturns200ForBudgetedAndUnbudgetedCategories()
+    {
+        using var client = CreateClient();
+        var userId = await RegisterAndSignInAsync(client, "student_cat_iso");
+        var food = await AddCategoryAsync(client, userId, "Food", TransactionType.Expense);
+        var travel = await AddCategoryAsync(client, userId, "Travel", TransactionType.Expense);
+
+        Assert.Equal(HttpStatusCode.Redirect, (await SaveBudgetAsync(client, food.Id, 2026, 12, "100.000")).StatusCode);
+
+        // Travel (no budget) overflows decimal sum when combined across two transactions
+        using var travel1 = await CreateTransactionAsync(
+            client, "/Transactions/CreateExpense", travel.Id, "79228162514264337593543950335", "2026-12-10");
+        Assert.Equal(HttpStatusCode.Redirect, travel1.StatusCode);
+        using var travel2 = await CreateTransactionAsync(
+            client, "/Transactions/CreateExpense", travel.Id, "1", "2026-12-11");
+        Assert.Equal(HttpStatusCode.Redirect, travel2.StatusCode);
+
+        // Travel receipt skips alert query cleanly because it has no budget
+        using var travelReceipt = await client.GetAsync(travel2.Headers.Location!);
+        Assert.Equal(HttpStatusCode.OK, travelReceipt.StatusCode);
+
+        // Food receipt aggregates ONLY Food and returns 200 (and after F5)
+        using var food1 = await CreateTransactionAsync(
+            client, "/Transactions/CreateExpense", food.Id, "1.000", "2026-12-12");
+        Assert.Equal(HttpStatusCode.Redirect, food1.StatusCode);
+        using var foodReceipt = await client.GetAsync(food1.Headers.Location!);
+        Assert.Equal(HttpStatusCode.OK, foodReceipt.StatusCode);
+        using var foodReload = await client.GetAsync(food1.Headers.Location!);
+        Assert.Equal(HttpStatusCode.OK, foodReload.StatusCode);
+        var foodHtml = WebUtility.HtmlDecode(await foodReload.Content.ReadAsStringAsync());
+        Assert.Contains("1.000 ₫", foodHtml);
+        Assert.DoesNotContain("Cảnh báo gần ngưỡng", foodHtml);
+
+        // Adding another Food expense still evaluates Food's alert cleanly (81%)
+        using var food2 = await CreateTransactionAsync(
+            client, "/Transactions/CreateExpense", food.Id, "80.000", "2026-12-13");
+        Assert.Equal(HttpStatusCode.Redirect, food2.StatusCode);
+        using var food2Receipt = await client.GetAsync(food2.Headers.Location!);
+        Assert.Equal(HttpStatusCode.OK, food2Receipt.StatusCode);
+        var food2Html = WebUtility.HtmlDecode(await food2Receipt.Content.ReadAsStringAsync());
+        Assert.Contains("Cảnh báo gần ngưỡng", food2Html);
+        Assert.Contains("81%", food2Html);
+    }
+
+    [Fact]
+    public async Task Alerts_SubThresholdRounding_DisplaysConsistentLessThanLabelsAcrossAllViews()
+    {
+        using var client = CreateClient();
+        var userId = await RegisterAndSignInAsync(client, "student_rounding");
+        var food = await AddCategoryAsync(client, userId, "Food", TransactionType.Expense);
+
+        Assert.Equal(HttpStatusCode.Redirect, (await SaveBudgetAsync(client, food.Id, 2026, 12, "100.000")).StatusCode);
+
+        // 1. 79.999,99 -> None alert, displays "< 80%" (not rounded "80%")
+        using var e1 = await CreateTransactionAsync(
+            client, "/Transactions/CreateExpense", food.Id, "79999,99", "2026-12-10");
+        Assert.Equal(HttpStatusCode.Redirect, e1.StatusCode);
+        var e1Html = WebUtility.HtmlDecode(await client.GetStringAsync(e1.Headers.Location!));
+        Assert.DoesNotContain("Cảnh báo gần ngưỡng", e1Html);
+
+        var budgets79 = WebUtility.HtmlDecode(await client.GetStringAsync("/Budgets?year=2026&month=12"));
+        Assert.Contains("< 80%", budgets79);
+        Assert.DoesNotContain(">80%<", budgets79);
+        Assert.DoesNotContain("Cảnh báo ngân sách", budgets79);
+
+        // 2. +20.000 = 99.999,99 -> Near alert, displays "< 100%" on receipt, banner, and progress row
+        using var e2 = await CreateTransactionAsync(
+            client, "/Transactions/CreateExpense", food.Id, "20.000", "2026-12-11");
+        Assert.Equal(HttpStatusCode.Redirect, e2.StatusCode);
+        var e2Html = WebUtility.HtmlDecode(await client.GetStringAsync(e2.Headers.Location!));
+        Assert.Contains("Cảnh báo gần ngưỡng", e2Html);
+        Assert.Contains("(< 100%)", e2Html);
+        Assert.DoesNotContain("(100%)", e2Html);
+
+        var budgets99 = WebUtility.HtmlDecode(await client.GetStringAsync("/Budgets?year=2026&month=12"));
+        Assert.Contains("Cảnh báo gần ngưỡng", budgets99);
+        Assert.Contains("(< 100%)", budgets99);
+        Assert.Contains("<strong>< 100%</strong>", budgets99);
+        Assert.DoesNotContain("(100%)", budgets99);
+        Assert.DoesNotContain("<strong>100%</strong>", budgets99);
+
+        // 3. +0,01 = 100.000 -> Exact 100% Exceeded ("Cảnh báo đạt hạn mức")
+        using var e3 = await CreateTransactionAsync(
+            client, "/Transactions/CreateExpense", food.Id, "0,01", "2026-12-12");
+        Assert.Equal(HttpStatusCode.Redirect, e3.StatusCode);
+        var e3Html = WebUtility.HtmlDecode(await client.GetStringAsync(e3.Headers.Location!));
+        Assert.Contains("Cảnh báo đạt hạn mức", e3Html);
+        Assert.Contains("(100%)", e3Html);
+
+        var budgets100 = WebUtility.HtmlDecode(await client.GetStringAsync("/Budgets?year=2026&month=12"));
+        Assert.Contains("Cảnh báo đạt hạn mức", budgets100);
+        Assert.Contains("<strong>100%</strong>", budgets100);
+    }
+
     [Fact]
     public async Task Alerts_CreateEditAndDeleteExpense_UpdatesAlertsAndIsolatesMonthsAndUsers()
     {

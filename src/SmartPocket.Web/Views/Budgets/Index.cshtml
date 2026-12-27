@@ -82,8 +82,8 @@
                 @foreach (var alert in Model.Alerts)
                 {
                     var isExceededAlert = alert.Level == BudgetAlertLevel.Exceeded;
-                    var alertPercentText = alert.UtilizationPercent?.ToString("0.##", culture)
-                        ?? VndAmountParser.FormatLargePercentage(alert.SpentAmount, alert.LimitAmount);
+                    var alertPercentText = VndAmountParser.FormatUtilizationPercent(
+                        alert.UtilizationPercent, alert.SpentAmount, alert.LimitAmount, alert.Level);
                     var alertBadge = !isExceededAlert
                         ? "Cảnh báo gần ngưỡng"
                         : alert.IsOverLimit
@@ -97,11 +97,11 @@
                         <p class="budget-alert-message">
                             @if (!isExceededAlert)
                             {
-                                <text><strong>@alert.CategoryName</strong>: Đã chi @spentText ₫ / @limitText ₫ (@alertPercentText%). Gần đạt hạn mức tháng @Model.MonthLabel.</text>
+                                <text><strong>@alert.CategoryName</strong>: Đã chi @spentText ₫ / @limitText ₫ (@alertPercentText). Gần đạt hạn mức tháng @Model.MonthLabel.</text>
                             }
                             else if (alert.IsOverLimit)
                             {
-                                <text><strong>@alert.CategoryName</strong>: Đã chi @spentText ₫ / @limitText ₫ (@alertPercentText%). Vượt hạn mức @overText ₫ trong tháng @Model.MonthLabel.</text>
+                                <text><strong>@alert.CategoryName</strong>: Đã chi @spentText ₫ / @limitText ₫ (@alertPercentText). Vượt hạn mức @overText ₫ trong tháng @Model.MonthLabel.</text>
                             }
                             else
                             {
@@ -268,14 +268,14 @@
                             @if (budget.HasBudget)
                             {
                                 var percent = budget.UtilizationPercent;
-                                var label = percent?.ToString("0.##", culture)
-                                    ?? VndAmountParser.FormatLargePercentage(budget.SpentAmount, budget.LimitAmount!.Value);
+                                var label = VndAmountParser.FormatUtilizationPercent(
+                                    percent, budget.SpentAmount, budget.LimitAmount!.Value, budget.AlertLevel);
                                 var barValue = budget.AlertLevel == BudgetAlertLevel.Exceeded ? 100m : percent!.Value;
                                 <progress max="100" value="@barValue.ToString(CultureInfo.InvariantCulture)"
                                           aria-label="Tiến độ chi cho @budget.CategoryName"></progress>
                                 <div class="budget-status">
                                     <span>@(budget.IsExceeded ? "Vượt hạn mức" : "Còn lại") <strong>@Math.Abs(budget.RemainingAmount!.Value).ToString("#,##0.############################", culture) ₫</strong></span>
-                                    <strong>@label%</strong>
+                                    <strong>@label</strong>
                                 </div>
                             }
                             else
