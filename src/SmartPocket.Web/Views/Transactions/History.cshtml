@@ -10,7 +10,10 @@
 }
 
 <section class="history">
-    <h1>Lịch sử giao dịch</h1>
+    <div class="history-heading">
+        <h1>Lịch sử giao dịch</h1>
+        <a class="nav-link" asp-controller="Dashboard" asp-action="Expenses">Chi tiêu theo danh mục</a>
+    </div>
     @if (TempData["TransactionSuccess"] is string message)
     {
         <p class="history-success" role="status">@message</p>

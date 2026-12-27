@@ -1,0 +1,143 @@
+.expense-chart {
+    max-width: 1000px;
+    margin: clamp(24px, 4vw, 48px) auto;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
+.expense-chart header,
+.expense-chart form {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.expense-chart header {
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+
+.expense-chart h1 {
+    font-size: clamp(1.75rem, 3vw, 2.2rem);
+    letter-spacing: -.035em;
+    margin: 0;
+}
+
+.expense-chart label {
+    display: block;
+    font-weight: 600;
+    font-size: .94rem;
+    margin-bottom: 4px;
+}
+
+.expense-chart input,
+.expense-chart select,
+.expense-chart button {
+    height: 46px;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font: inherit;
+}
+
+.expense-chart input,
+.expense-chart select {
+    width: 100%;
+    min-width: 0;
+    background: white;
+    color: inherit;
+    border: 1px solid #a9bdb6;
+}
+
+.expense-chart input { width: 100px; }
+
+.expense-chart button {
+    background: var(--green);
+    color: white;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+}
+
+.expense-chart button:hover { background: #085442; }
+.expense-chart .nav-link:hover { text-decoration: underline; }
+.period-error { color: #b42337; }
+
+.chart-panel {
+    margin-bottom: 18px;
+    border: 1px solid var(--border);
+    background: white;
+    padding: clamp(18px, 4vw, 36px);
+    border-radius: 16px;
+}
+
+.chart-panel h2 {
+    margin: 0;
+    font-size: 1rem;
+    color: #49625c;
+    font-weight: 600;
+}
+
+.chart-total {
+    display: block;
+    font-size: clamp(1.8rem, 4vw, 2.6rem);
+    letter-spacing: -.035em;
+    line-height: 1.25;
+    margin-top: 4px;
+}
+
+.chart-breakdown {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
+    gap: clamp(20px, 5vw, 56px);
+    margin-top: 26px;
+}
+
+.chart-plot {
+    position: relative;
+    width: min(100%, 320px);
+    min-height: 0;
+    aspect-ratio: 1;
+    margin-inline: auto;
+}
+
+.chart-plot canvas { position: absolute; inset: 0; }
+
+.chart-legend {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.chart-legend li {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr) auto minmax(0, 40%);
+    align-items: baseline;
+    gap: 10px;
+    padding: 14px 0;
+}
+
+.chart-legend li + li { border-top: 1px solid var(--border); }
+
+.chart-key {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+}
+
+.chart-share { color: #49625c; font-size: .92rem; }
+.chart-amount { text-align: right; }
+
+@media (max-width: 760px) {
+    .chart-breakdown { grid-template-columns: minmax(0, 1fr); }
+    .chart-plot { width: min(100%, 250px); }
+}
+
+@media (max-width: 500px) {
+    .expense-chart form { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+    .expense-chart input { width: 100%; }
+    .expense-chart button { grid-column: 1 / -1; }
+    .chart-legend li { grid-template-columns: 14px minmax(0, 1fr) auto; gap: 4px 10px; }
+    .chart-amount { grid-column: 2 / -1; text-align: left; }
+}
