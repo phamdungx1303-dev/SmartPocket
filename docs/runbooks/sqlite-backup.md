@@ -16,7 +16,7 @@ if ($LASTEXITCODE -ne 0) { throw "Backup failed" }
 [IO.File]::Copy($backup, $rehearsal, $false)
 ```
 
-`VACUUM INTO` tạo bản sao nhất quán và từ chối ghi đè file có dữ liệu. Dùng tên mới cho mỗi lượt. Kiểm tra từng bản sao với truy vấn sau.
+`VACUUM INTO` tạo bản sao nhất quán và từ chối ghi đè file có dữ liệu. Dùng tên mới cho mỗi lượt. Khi SQLite dùng WAL, thay đổi mới có thể còn nằm trong file `-wal`. Trong diễn tập, chép riêng `demo.db` làm mất cả 3 giao dịch trên bản sao. Dùng `VACUUM INTO` từ nguồn và kiểm tra từng bản sao với truy vấn sau.
 
 ```powershell
 $check = "const db = new (require('node:sqlite').DatabaseSync)(process.argv[1], {readOnly:true}); for (const sql of ['PRAGMA integrity_check', 'PRAGMA foreign_key_check', 'SELECT count(*) AS migrations FROM __EFMigrationsHistory', 'SELECT count(*) AS transactions FROM Transactions', 'SELECT count(*) AS goals FROM SavingsGoals', 'SELECT count(*) AS deposits FROM SavingsDeposits']) console.log(db.prepare(sql).all()); db.close()"

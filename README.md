@@ -2,9 +2,13 @@
 
 SmartPocket is a personal finance management web application for students, built with ASP.NET Core MVC, Entity Framework Core and SQLite using the Scrum framework.
 
-## Sprint 1 foundation (S1-01, S1-02, S1-03)
+## Bàn giao Sprint 6
 
-SmartPocket uses ASP.NET Core MVC, EF Core SQLite and ASP.NET Core Identity. The `/health` endpoint checks application liveness.
+SmartPocket dùng ASP.NET Core MVC, EF Core SQLite và ASP.NET Core Identity. Bản tích hợp gồm ghi thu/chi, lịch sử, danh mục, ngân sách, cảnh báo, thống kê, tiết kiệm và xuất CSV theo tháng.
+
+- [Chạy demo và tạo dữ liệu giả](docs/runbooks/sprint-6-demo.md)
+- [Sao lưu, phục hồi và diễn tập migration](docs/runbooks/sqlite-backup.md)
+- [Báo cáo kiểm thử và bàn giao Sprint 6](docs/process/sprint-6-review.md)
 
 ## Prerequisites
 
@@ -24,7 +28,7 @@ dotnet run --project src/SmartPocket.Web/SmartPocket.Web.csproj
 
 Open the HTTP/HTTPS address printed by the application. `/` opens the home page; `/health` returns HTTP 200 and a JSON liveness response. Use the development certificate only for local HTTPS. If needed, use the HTTP launch profile for local testing.
 
-## Database & EF Core migrations (S1-02, S1-03)
+## Database & EF Core migrations
 
 The repository pins a local `dotnet-ef` tool (`10.0.16`) via the tool manifest. Restore it once and apply migrations with:
 
@@ -41,7 +45,7 @@ Open `/Account/Register` to create a test account and `/Account/Login` to sign i
 
 ## Project structure
 
-After applying migrations, sign in, create an expense category under `/Categories` and open `/Transactions/CreateExpense`. Enter VND as `45000` or `45.000`. See [US01](docs/specs/US01-expense.md) for verification steps.
+Sau khi áp dụng đủ 7 migration đến `AddSavingsDeposits`, đăng ký tài khoản và tạo danh mục tại `/Categories`. Ghi khoản thu hoặc chi với số tiền như `45000` hoặc `45.000`. Mở `/Transactions/History` để lọc, sửa, xóa, xem cơ cấu chi hoặc tải CSV. Mở `/Budgets` để đặt hạn mức và `/CashFlow` để so sánh thu chi theo tháng. Từ **Tài khoản → Mục tiêu tiết kiệm**, tạo mục tiêu, góp tiền và xem tiến độ.
 
 The `AddTransactions` migration follows `AddCategories` and rebuilds the SQLite category table to add a composite key. Back up the database before upgrading. Rolling back to `AddCategories` removes all transactions.
 
