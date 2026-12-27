@@ -13,7 +13,8 @@ public sealed class TransactionsController(
     UserManager<ApplicationUser> users,
     SignInManager<ApplicationUser> signIn,
     ICategoryService categories,
-    ITransactionService transactions) : Controller
+    ITransactionService transactions,
+    IBudgetService budgets) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> History(
@@ -166,7 +167,12 @@ public sealed class TransactionsController(
 
         var expense = await transactions.GetOwnedTransactionAsync(
             userId, id, TransactionType.Expense, cancellationToken);
-        return expense is null ? NotFound() : View(expense);
+        if (expense is null)
+            return NotFound();
+
+        var budgetAlert = await budgets.GetCategoryAlertAsync(
+            userId, expense.CategoryId, expense.OccurredOn.Year, expense.OccurredOn.Month, cancellationToken);
+        return View(new ExpenseReceiptViewModel(expense, budgetAlert));
     }
 
     [HttpGet]

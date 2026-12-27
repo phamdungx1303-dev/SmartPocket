@@ -4,6 +4,13 @@ using System.Text.RegularExpressions;
 
 namespace SmartPocket.Web.Models;
 
+public enum BudgetAlertLevel
+{
+    None = 0,
+    Near = 1,
+    Exceeded = 2
+}
+
 public static partial class VndAmountParser
 {
     private static readonly CultureInfo ViCulture = CultureInfo.GetCultureInfo("vi-VN");
@@ -33,82 +40,88 @@ public static partial class VndAmountParser
         return true;
     }
 
-    public static string FormatLargePercentage(decimal spent, decimal limit)
+    public static string FormatLargePercentage(decimal spent, decimal limit) =>
+        FormatLargePercentage(ExactDecimal.FromDecimal(spent), ExactDecimal.FromDecimal(limit));
+
+    public static string FormatLargePercentage(ExactDecimal spent, ExactDecimal limit)
     {
-        var (numerator, numeratorScale) = GetParts(spent);
-        var (denominator, denominatorScale) = GetParts(limit);
-        var percent = numerator * 100 * BigInteger.Pow(10, denominatorScale)
-            / (denominator * BigInteger.Pow(10, numeratorScale));
+        var percent = spent.Unscaled * 100 * BigInteger.Pow(10, limit.Scale)
+            / (limit.Unscaled * BigInteger.Pow(10, spent.Scale));
         return percent.ToString(CultureInfo.InvariantCulture);
     }
 
-    private static (BigInteger Unscaled, int Scale) GetParts(decimal amount)
+    public static decimal? TryComputeUtilizationPercent(ExactDecimal spent, decimal limit)
     {
-        var bits = decimal.GetBits(amount);
-        var unscaled = ((BigInteger)(uint)bits[2] << 64)
-            | ((BigInteger)(uint)bits[1] << 32)
-            | (uint)bits[0];
-        if (amount < 0)
-            unscaled = -unscaled;
-        return (unscaled, (bits[3] >> 16) & 0x7F);
+        if (limit <= 0m || !spent.TryToDecimal(out var spentDecimal))
+        {
+            return null;
+        }
+
+        try
+        {
+            return spentDecimal / limit * 100m;
+        }
+        catch (OverflowException)
+        {
+            // The percentage can exceed decimal even when both amounts fit.
+            return null;
+        }
     }
 
-    public static string FormatExactSum(IEnumerable<decimal> amounts)
+    public static string FormatUtilizationPercent(
+        decimal? utilizationPercent,
+        decimal spent,
+        decimal limit,
+        BudgetAlertLevel alertLevel) =>
+        FormatUtilizationPercent(utilizationPercent, ExactDecimal.FromDecimal(spent), limit, alertLevel);
+
+    public static string FormatUtilizationPercent(
+        decimal? utilizationPercent,
+        ExactDecimal spent,
+        decimal limit,
+        BudgetAlertLevel alertLevel)
     {
-        var items = new List<(BigInteger Unscaled, int Scale)>();
-        var maxScale = 0;
-
-        foreach (var amount in amounts)
+        if (!utilizationPercent.HasValue)
         {
-            var (unscaled, scale) = GetParts(amount);
-            if (scale > maxScale)
-            {
-                maxScale = scale;
-            }
-
-            items.Add((unscaled, scale));
+            return $"{FormatLargePercentage(spent, ExactDecimal.FromDecimal(limit))}%";
         }
 
-        if (items.Count == 0)
+        var formatted = utilizationPercent.Value.ToString("0.##", ViCulture);
+        if (alertLevel == BudgetAlertLevel.None && formatted == "80")
         {
-            return "0";
+            return "< 80%";
         }
 
-        var total = BigInteger.Zero;
-        foreach (var (unscaled, scale) in items)
+        if (alertLevel == BudgetAlertLevel.Near && formatted == "100")
         {
-            total += scale == maxScale
-                ? unscaled
-                : unscaled * BigInteger.Pow(10, maxScale - scale);
+            return "< 100%";
         }
 
-        if (total.IsZero)
+        return $"{formatted}%";
+    }
+
+    public static string FormatExactSum(IEnumerable<decimal> amounts) =>
+        ExactDecimal.Sum(amounts).FormatVnd();
+
+    public static BudgetAlertLevel EvaluateBudgetAlert(decimal? limitAmount, decimal spentAmount) =>
+        EvaluateBudgetAlert(limitAmount, ExactDecimal.FromDecimal(spentAmount));
+
+    public static BudgetAlertLevel EvaluateBudgetAlert(decimal? limitAmount, ExactDecimal spentAmount)
+    {
+        if (limitAmount is not > 0m || spentAmount.Sign <= 0)
         {
-            return "0";
+            return BudgetAlertLevel.None;
         }
 
-        var sign = total.Sign < 0 ? "-" : string.Empty;
-        var absTotal = BigInteger.Abs(total);
-
-        if (maxScale == 0)
+        var limit = ExactDecimal.FromDecimal(limitAmount.Value);
+        if (spentAmount >= limit)
         {
-            return sign + absTotal.ToString("N0", ViCulture);
+            return BudgetAlertLevel.Exceeded;
         }
 
-        var divisor = BigInteger.Pow(10, maxScale);
-        var intPart = BigInteger.DivRem(absTotal, divisor, out var fracPart);
-        var intFormatted = intPart.ToString("N0", ViCulture);
-
-        if (fracPart.IsZero)
-        {
-            return sign + intFormatted;
-        }
-
-        var fracFormatted = fracPart
-            .ToString(CultureInfo.InvariantCulture)
-            .PadLeft(maxScale, '0')
-            .TrimEnd('0');
-
-        return $"{sign}{intFormatted},{fracFormatted}";
+        // Exact 80% threshold check: spent / limit >= 4 / 5  <=>  5 * spent >= 4 * limit
+        var left = spentAmount.Unscaled * 5 * BigInteger.Pow(10, limit.Scale);
+        var right = limit.Unscaled * 4 * BigInteger.Pow(10, spentAmount.Scale);
+        return left >= right ? BudgetAlertLevel.Near : BudgetAlertLevel.None;
     }
 }
