@@ -12,6 +12,8 @@ Thiết kế baseline từ Project Plan v2; không phải kết quả nghiệm t
 | Kiểm thử dashboard và Sprint 4 Review | [S4-01 / T046](process/sprint-4-review.md) |
 | Kiểm thử hồi quy và Sprint 5 Review | [S5-01 / T057](process/sprint-5-review.md) |
 | Kiểm thử và bàn giao Sprint 6 | [S6-01 / T061–T063, T066](process/sprint-6-review.md) |
+| Kiểm thử độc lập và bảo mật | [S6-02 / T064, T065](process/s6-02-independent-verification.md) |
+| Dự thảo Release Notes R1.1 | [R1.1 Release Notes](process/R1.1-release-notes.md) |
 | Demo và dữ liệu giả | [Hướng dẫn demo](runbooks/sprint-6-demo.md) |
 | Sao lưu, phục hồi và migration SQLite | [Diễn tập SQLite](runbooks/sqlite-backup.md) |
 | Kickoff ngân sách US06/US07 | [S2-01 / T028](specs/S2-01-budget-kickoff.md) |
