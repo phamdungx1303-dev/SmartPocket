@@ -3,6 +3,9 @@
 @{
     ViewData["Title"] = "Lịch sử giao dịch";
     var culture = CultureInfo.GetCultureInfo("vi-VN");
+    var exportPeriod = Model.FromDate ?? Model.ToDate ?? DateOnly.FromDateTime(DateTime.Today);
+    var exportYear = exportPeriod.Year;
+    var exportMonth = exportPeriod.Month;
 }
 
 @section Styles {
@@ -44,6 +47,29 @@
         <div class="history-actions">
             <button type="submit">Lọc</button>
             <a asp-action="History" class="nav-link">Xóa bộ lọc</a>
+        </div>
+    </form>
+
+    <form class="history-export" asp-action="ExportCsv" method="get" aria-labelledby="history-export-heading">
+        <div class="history-export-info">
+            <h2 id="history-export-heading">Xuất CSV theo tháng</h2>
+            <p>Tải file UTF-8 (5 cột: ngày, loại, danh mục, số tiền, ghi chú) của riêng bạn.</p>
+        </div>
+        <div class="history-export-controls">
+            <div>
+                <label for="export-month">Tháng</label>
+                <select id="export-month" name="month">
+                    @for (var month = 1; month <= 12; month++)
+                    {
+                        <option value="@month" selected="@(month == exportMonth)">Tháng @month</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label for="export-year">Năm</label>
+                <input id="export-year" name="year" type="number" min="1" max="9999" value="@exportYear" required />
+            </div>
+            <button type="submit">Xuất CSV</button>
         </div>
     </form>
 
