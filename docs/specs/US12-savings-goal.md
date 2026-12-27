@@ -28,18 +28,25 @@ Dữ liệu và ràng buộc: [ERD](../data/erd.md), [data dictionary](../data/d
 ## UI
 Form mục tiêu, list tên/hạn/số tiền, empty state. Áp dụng [Design System](../ux/design-system.md), kiểm tra desktop và mobile 375px nếu có UI.
 
-## Case kiểm thử (chưa chạy)
+## Case kiểm thử local
 ### TC-US12-01 — Integration (AC01–03)
 - Given: Tên Laptop, target 5tr, hạn 31/12/2027.
 - When: Tạo goal, reload.
 - Then: 1 goal u1, total góp=0, ngày/tên đúng.
-- Kết quả: Not Run.
+- Kết quả: Đạt. Sau F5 chỉ có một mục tiêu Laptop, hạn 31/12/2027, mục tiêu 5.000.000 ₫ và đã góp 0 ₫.
 
 ### TC-US12-02 — Negative (AC01)
 - Given: Tên rỗng, target 0, hạn trước hôm nay.
 - When: Gửi form.
 - Then: Validation, không lưu.
-- Kết quả: Not Run.
+- Kết quả: Đạt. Tên trống hoặc chỉ có khoảng trắng, tiền rỗng, âm, 0, sai định dạng và ngày sai hoặc trước hôm nay đều bị từ chối. Hạn hôm nay hợp lệ.
+
+### Hồi quy và minh chứng
+
+- 185/185 test đạt, gồm 18 ca `SavingsGoalTests`. Kiểm tra khách, POST thiếu CSRF, giả mạo UserId, hai tài khoản, mã hóa tên, tiền lẻ, ràng buộc SQLite và reload.
+- Chrome 375px và 1280px trên bản publish với SQLite riêng. Kiểm tra danh sách rỗng, lỗi số tiền, tạo mới, F5 và sắp xếp theo hạn. Không gặp lỗi console, HTTP 4xx/5xx hoặc tràn ngang trong luồng demo.
+- Restore, build Release, publish và smoke thành công. `/health` trả 200, khách vào `/SavingsGoals` nhận 302. TRX `US12-regression.trx` và 10 ảnh `US12-*.png` lưu local trong `tests/SmartPocket.Tests/TestResults/`.
+- Migration `20261227061155_AddSavingsGoals` áp dụng thành công trên SQLite mới và trên DB kiểm thử tại `AddBudgets`. EF Core xác nhận model khớp snapshot. Khi nâng cấp, kiểm tra đường dẫn và sao lưu DB trước. Rollback về `AddBudgets` sẽ xóa bảng và dữ liệu mục tiêu. Với DB đã sử dụng, khôi phục từ bản sao lưu đã kiểm chứng.
 
 ## Ngoài phạm vi
 Không tự thiết kế công thức số dư hoặc deposit.
