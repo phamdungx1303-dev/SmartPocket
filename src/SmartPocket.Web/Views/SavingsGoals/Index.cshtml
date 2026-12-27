@@ -1,4 +1,5 @@
 @model SavingsGoalViewModel
+@using System.Globalization
 @{
     ViewData["Title"] = "Mục tiêu tiết kiệm";
 }
@@ -60,10 +61,20 @@
                 <ul>
                     @foreach (var goal in Model.Goals)
                     {
+                        var progress = goal.Progress;
                         var isErrorGoal = Model.ActiveDeposit?.SavingsGoalId == goal.Id;
                         var activeAmount = isErrorGoal ? Model.ActiveDeposit?.Amount : null;
                         <li>
                             <h3>@goal.Name</h3>
+                            <div class="goal-progress">
+                                <div class="goal-progress-label">
+                                    <span>@(progress.IsCompleted ? "Đã hoàn thành" : "Đang tích lũy")</span>
+                                    <strong>@progress.PercentageText</strong>
+                                </div>
+                                <progress max="100" value="@progress.BarValue.ToString(CultureInfo.InvariantCulture)"
+                                          aria-label="Tiến độ mục tiêu @goal.Name"
+                                          aria-valuetext="@progress.PercentageText"></progress>
+                            </div>
                             <dl>
                                 <div>
                                     <dt>Số tiền mục tiêu</dt>
@@ -72,6 +83,10 @@
                                 <div>
                                     <dt>Đã góp</dt>
                                     <dd>@goal.FormattedTotalContributed ₫</dd>
+                                </div>
+                                <div>
+                                    <dt>Còn thiếu</dt>
+                                    <dd>@progress.Remaining.FormatVnd() ₫</dd>
                                 </div>
                                 <div>
                                     <dt>Hạn hoàn thành</dt>

@@ -14,6 +14,7 @@ public sealed record SavingsGoalItem(
     decimal TotalContributed)
 {
     public ExactDecimal ExactTotalContributed { get; init; } = ExactDecimal.FromDecimal(TotalContributed);
+    public SavingsGoalProgress Progress => SavingsGoalProgress.Calculate(TargetAmount, ExactTotalContributed);
     public string FormattedTargetAmount => ExactDecimal.FromDecimal(TargetAmount).FormatVnd();
     public string FormattedTotalContributed => ExactTotalContributed.FormatVnd();
 }
