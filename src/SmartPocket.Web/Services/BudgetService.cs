@@ -21,28 +21,18 @@ public sealed record BudgetProgressItemDto(
     decimal? LimitAmount,
     decimal SpentAmount)
 {
-    public bool HasBudget => LimitAmount > 0;
-    public decimal? RemainingAmount => HasBudget ? LimitAmount - SpentAmount : null;
-    public decimal? UtilizationPercent
-    {
-        get
-        {
-            if (!HasBudget)
-                return null;
-
-            try
-            {
-                return SpentAmount / LimitAmount * 100m;
-            }
-            catch (OverflowException)
-            {
-                // The percentage can exceed decimal even when both amounts fit.
-                return null;
-            }
-        }
-    }
-    public bool IsExceeded => HasBudget && SpentAmount > LimitAmount;
-    public BudgetAlertLevel AlertLevel => VndAmountParser.EvaluateBudgetAlert(LimitAmount, SpentAmount);
+    public ExactDecimal ExactSpent { get; init; } = ExactDecimal.FromDecimal(SpentAmount);
+    public bool HasBudget => LimitAmount > 0m;
+    public ExactDecimal? ExactRemaining => HasBudget ? ExactDecimal.FromDecimal(LimitAmount!.Value) - ExactSpent : null;
+    public decimal? RemainingAmount => HasBudget && ExactRemaining!.Value.TryToDecimal(out var remaining) ? remaining : null;
+    public decimal? UtilizationPercent => HasBudget ? VndAmountParser.TryComputeUtilizationPercent(ExactSpent, LimitAmount!.Value) : null;
+    public bool IsExceeded => HasBudget && ExactSpent > ExactDecimal.FromDecimal(LimitAmount!.Value);
+    public BudgetAlertLevel AlertLevel => VndAmountParser.EvaluateBudgetAlert(LimitAmount, ExactSpent);
+    public string FormattedSpent => ExactSpent.FormatVnd();
+    public string FormattedRemainingAbs => HasBudget ? ExactRemaining!.Value.Abs().FormatVnd() : "0";
+    public string FormattedPercent => HasBudget
+        ? VndAmountParser.FormatUtilizationPercent(UtilizationPercent, ExactSpent, LimitAmount!.Value, AlertLevel)
+        : string.Empty;
 }
 
 public sealed record BudgetAlertItemDto(
@@ -55,9 +45,16 @@ public sealed record BudgetAlertItemDto(
     decimal? UtilizationPercent,
     BudgetAlertLevel Level)
 {
-    public bool IsOverLimit => SpentAmount > LimitAmount;
-    public decimal OverAmount => IsOverLimit ? SpentAmount - LimitAmount : 0m;
-    public decimal RemainingAmount => LimitAmount - SpentAmount;
+    public ExactDecimal ExactSpent { get; init; } = ExactDecimal.FromDecimal(SpentAmount);
+    public bool IsOverLimit => ExactSpent > ExactDecimal.FromDecimal(LimitAmount);
+    public ExactDecimal ExactOverAmount => IsOverLimit ? ExactSpent - ExactDecimal.FromDecimal(LimitAmount) : ExactDecimal.Zero;
+    public decimal OverAmount => ExactOverAmount.TryToDecimal(out var over) ? over : decimal.MaxValue;
+    public decimal RemainingAmount => (ExactDecimal.FromDecimal(LimitAmount) - ExactSpent).TryToDecimal(out var remaining)
+        ? remaining
+        : decimal.MinValue;
+    public string FormattedSpent => ExactSpent.FormatVnd();
+    public string FormattedOverAmount => ExactOverAmount.FormatVnd();
+    public string FormattedPercent => VndAmountParser.FormatUtilizationPercent(UtilizationPercent, ExactSpent, LimitAmount, Level);
 }
 
 public sealed record UpsertBudgetInput(
@@ -160,27 +157,51 @@ public sealed class BudgetService(
 
         var start = new DateOnly(year, month, 1);
         var end = new DateOnly(year, month, DateTime.DaysInMonth(year, month));
-        var spending = database.Transactions.AsNoTracking()
+
+        var expenseCategories = await database.Categories
+            .AsNoTracking()
+            .Where(c => c.UserId == userId && c.Type == TransactionType.Expense)
+            .OrderBy(c => c.Name)
+            .ThenBy(c => c.Id)
+            .Select(c => new { c.Id, c.Name, c.Icon, c.Color })
+            .ToListAsync(cancellationToken);
+
+        var limitsByCategory = await database.Budgets
+            .AsNoTracking()
+            .Where(b => b.UserId == userId && b.CategoryType == TransactionType.Expense && b.MonthStart == start)
+            .ToDictionaryAsync(b => b.CategoryId, b => b.LimitAmount, cancellationToken);
+
+        // Sum in BigInteger-backed ExactDecimal instead of SQLite decimal SUM to avoid OverflowException.
+        var expenseRows = await database.Transactions
+            .AsNoTracking()
             .Where(t => t.UserId == userId && t.Type == TransactionType.Expense &&
                         t.OccurredOn >= start && t.OccurredOn <= end)
+            .Select(t => new { t.CategoryId, t.Amount })
+            .ToListAsync(cancellationToken);
+
+        var spentByCategory = expenseRows
             .GroupBy(t => t.CategoryId)
-            .Select(group => new { CategoryId = group.Key, Spent = group.Sum(t => t.Amount) });
-        var limits = database.Budgets.AsNoTracking()
-            .Where(b => b.UserId == userId && b.MonthStart == start);
+            .ToDictionary(group => group.Key, group => ExactDecimal.Sum(group.Select(t => t.Amount)));
 
-        var progress =
-            from category in database.Categories.AsNoTracking()
-            where category.UserId == userId && category.Type == TransactionType.Expense
-            join budget in limits on category.Id equals budget.CategoryId into monthlyLimits
-            from budget in monthlyLimits.DefaultIfEmpty()
-            join total in spending on category.Id equals total.CategoryId into monthlySpending
-            from total in monthlySpending.DefaultIfEmpty()
-            orderby category.Name, category.Id
-            select new BudgetProgressItemDto(
-                category.Id, category.Name, category.Icon, category.Color,
-                (decimal?)budget.LimitAmount, (decimal?)total.Spent ?? 0m);
+        return expenseCategories
+            .Select(category =>
+            {
+                decimal? limit = limitsByCategory.TryGetValue(category.Id, out var l) ? l : null;
+                var exactSpent = spentByCategory.TryGetValue(category.Id, out var s) ? s : ExactDecimal.Zero;
+                var spentDecimal = exactSpent.TryToDecimal(out var d) ? d : decimal.MaxValue;
 
-        return await progress.ToListAsync(cancellationToken);
+                return new BudgetProgressItemDto(
+                    category.Id,
+                    category.Name,
+                    category.Icon,
+                    category.Color,
+                    limit,
+                    spentDecimal)
+                {
+                    ExactSpent = exactSpent
+                };
+            })
+            .ToList();
     }
 
     public async Task<IReadOnlyList<BudgetAlertItemDto>> GetMonthlyAlertsAsync(
@@ -204,7 +225,10 @@ public sealed class BudgetService(
                 item.LimitAmount!.Value,
                 item.SpentAmount,
                 item.UtilizationPercent,
-                item.AlertLevel))
+                item.AlertLevel)
+            {
+                ExactSpent = item.ExactSpent
+            })
             .ToList();
     }
 
@@ -242,7 +266,7 @@ public sealed class BudgetService(
         }
 
         var end = new DateOnly(year, month, DateTime.DaysInMonth(year, month));
-        var spent = await database.Transactions
+        var expenseAmounts = await database.Transactions
             .AsNoTracking()
             .Where(t =>
                 t.UserId == userId &&
@@ -250,23 +274,18 @@ public sealed class BudgetService(
                 t.CategoryId == categoryId &&
                 t.OccurredOn >= start &&
                 t.OccurredOn <= end)
-            .SumAsync(t => t.Amount, cancellationToken);
+            .Select(t => t.Amount)
+            .ToListAsync(cancellationToken);
 
-        var level = VndAmountParser.EvaluateBudgetAlert(budget.LimitAmount, spent);
+        var exactSpent = ExactDecimal.Sum(expenseAmounts);
+        var level = VndAmountParser.EvaluateBudgetAlert(budget.LimitAmount, exactSpent);
         if (level == BudgetAlertLevel.None)
         {
             return null;
         }
 
-        decimal? utilizationPercent;
-        try
-        {
-            utilizationPercent = spent / budget.LimitAmount * 100m;
-        }
-        catch (OverflowException)
-        {
-            utilizationPercent = null;
-        }
+        var spentDecimal = exactSpent.TryToDecimal(out var d) ? d : decimal.MaxValue;
+        var utilizationPercent = VndAmountParser.TryComputeUtilizationPercent(exactSpent, budget.LimitAmount);
 
         return new BudgetAlertItemDto(
             budget.CategoryId,
@@ -274,9 +293,12 @@ public sealed class BudgetService(
             year,
             month,
             budget.LimitAmount,
-            spent,
+            spentDecimal,
             utilizationPercent,
-            level);
+            level)
+        {
+            ExactSpent = exactSpent
+        };
     }
 
     public async Task<BudgetUpsertResult> UpsertAsync(

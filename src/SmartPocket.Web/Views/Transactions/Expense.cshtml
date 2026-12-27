@@ -22,16 +22,15 @@
     {
         var isExceededAlert = alert.Level == BudgetAlertLevel.Exceeded;
         var monthLabel = $"{alert.Month:D2}/{alert.Year:D4}";
-        var percentText = VndAmountParser.FormatUtilizationPercent(
-            alert.UtilizationPercent, alert.SpentAmount, alert.LimitAmount, alert.Level);
+        var percentText = alert.FormattedPercent;
         var badge = !isExceededAlert
             ? "Cảnh báo gần ngưỡng"
             : alert.IsOverLimit
                 ? "Cảnh báo vượt hạn mức"
                 : "Cảnh báo đạt hạn mức";
-        var spentText = alert.SpentAmount.ToString("#,##0.############################", culture);
+        var spentText = alert.FormattedSpent;
         var limitText = alert.LimitAmount.ToString("#,##0.############################", culture);
-        var overText = alert.OverAmount.ToString("#,##0.############################", culture);
+        var overText = alert.FormattedOverAmount;
         <div class="expense-budget-alert @(isExceededAlert ? "expense-budget-alert-exceeded" : "expense-budget-alert-near")" role="alert">
             <strong>@badge</strong>
             <p>

@@ -81,7 +81,10 @@ public sealed class BudgetsIndexViewModel
             item.LimitAmount!.Value,
             item.SpentAmount,
             item.UtilizationPercent,
-            item.AlertLevel))
+            item.AlertLevel)
+        {
+            ExactSpent = item.ExactSpent
+        })
         .ToList();
 
     public bool HasPreviousMonth => !(Year == 1 && Month == 1);

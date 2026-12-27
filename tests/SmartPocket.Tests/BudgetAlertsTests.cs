@@ -160,6 +160,102 @@ public class BudgetAlertsTests : AuthenticatedWebTests
     }
 
     [Fact]
+    public void ExactDecimal_SumSubtractAndTryToDecimal_HandleOverflowAndFractions()
+    {
+        var overflow = ExactDecimal.Sum([decimal.MaxValue, 1m]);
+        Assert.Equal("79.228.162.514.264.337.593.543.950.336", overflow.FormatVnd());
+        Assert.False(overflow.TryToDecimal(out _));
+
+        var diff = overflow - ExactDecimal.FromDecimal(100_000m);
+        Assert.Equal("79.228.162.514.264.337.593.543.850.336", diff.FormatVnd());
+        Assert.Equal("79.228.162.514.264.337.593.543.850.336", (ExactDecimal.FromDecimal(100_000m) - overflow).Abs().FormatVnd());
+
+        var fractionalOverflow = ExactDecimal.Sum([decimal.MaxValue, 0.50m]);
+        Assert.Equal("79.228.162.514.264.337.593.543.950.335,5", fractionalOverflow.FormatVnd());
+        Assert.False(fractionalOverflow.TryToDecimal(out _));
+
+        var exactMax = ExactDecimal.FromDecimal(decimal.MaxValue);
+        Assert.True(exactMax.TryToDecimal(out var roundTripped));
+        Assert.Equal(decimal.MaxValue, roundTripped);
+    }
+
+    [Fact]
+    public async Task BudgetedAndUnbudgetedOverflow_ReceiptAndBudgetsPageReturn200WithExactTotalsAfterReload()
+    {
+        using var client = CreateClient();
+        var userId = await RegisterAndSignInAsync(client, "student_full_overflow");
+        var travel = await AddCategoryAsync(client, userId, "Travel", TransactionType.Expense);
+        var food = await AddCategoryAsync(client, userId, "Food", TransactionType.Expense);
+        var other = await AddCategoryAsync(client, userId, "Other", TransactionType.Expense);
+
+        Assert.Equal(HttpStatusCode.Redirect, (await SaveBudgetAsync(client, travel.Id, 2026, 12, "100.000")).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await SaveBudgetAsync(client, food.Id, 2026, 12, "100.000")).StatusCode);
+
+        // Travel (budgeted) overflows decimal sum across two expenses
+        using var travel1 = await CreateTransactionAsync(
+            client, "/Transactions/CreateExpense", travel.Id, "79228162514264337593543950335", "2026-12-10");
+        Assert.Equal(HttpStatusCode.Redirect, travel1.StatusCode);
+        var travel1Id = int.Parse(travel1.Headers.Location!.OriginalString.Split('/').Last());
+
+        using var travel2 = await CreateTransactionAsync(
+            client, "/Transactions/CreateExpense", travel.Id, "1", "2026-12-11");
+        Assert.Equal(HttpStatusCode.Redirect, travel2.StatusCode);
+
+        const string exactSpent = "79.228.162.514.264.337.593.543.950.336 ₫";
+        const string exactOver = "79.228.162.514.264.337.593.543.850.336 ₫";
+        const string exactPct = "79228162514264337593543950%";
+
+        // Travel receipt + F5 reload return 200 with exact values
+        foreach (var _ in new[] { 1, 2 })
+        {
+            using var receiptResp = await client.GetAsync(travel2.Headers.Location!);
+            Assert.Equal(HttpStatusCode.OK, receiptResp.StatusCode);
+            var receiptHtml = WebUtility.HtmlDecode(await receiptResp.Content.ReadAsStringAsync());
+            Assert.Contains("Cảnh báo vượt hạn mức", receiptHtml);
+            Assert.Contains(exactSpent, receiptHtml);
+            Assert.Contains(exactOver, receiptHtml);
+            Assert.Contains(exactPct, receiptHtml);
+        }
+
+        // /Budgets + F5 reload return 200 with exact values and Food unaffected
+        foreach (var _ in new[] { 1, 2 })
+        {
+            using var budgetsResp = await client.GetAsync("/Budgets?year=2026&month=12");
+            Assert.Equal(HttpStatusCode.OK, budgetsResp.StatusCode);
+            var budgetsHtml = WebUtility.HtmlDecode(await budgetsResp.Content.ReadAsStringAsync());
+            Assert.Contains("Cảnh báo vượt hạn mức", budgetsHtml);
+            Assert.Contains(exactSpent, budgetsHtml);
+            Assert.Contains(exactOver, budgetsHtml);
+            Assert.Contains(exactPct, budgetsHtml);
+            Assert.Contains("max=\"100\" value=\"100\"", budgetsHtml);
+            Assert.Contains("Food", budgetsHtml);
+            Assert.Contains("Đã chi <strong>0 ₫</strong>", budgetsHtml);
+        }
+
+        // Other (unbudgeted) also overflows decimal sum -> /Budgets and receipt still return 200
+        using var other1 = await CreateTransactionAsync(
+            client, "/Transactions/CreateExpense", other.Id, "79228162514264337593543950335", "2026-12-12");
+        using var other2 = await CreateTransactionAsync(
+            client, "/Transactions/CreateExpense", other.Id, "1", "2026-12-13");
+        Assert.Equal(HttpStatusCode.Redirect, other1.StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, other2.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(other2.Headers.Location!)).StatusCode);
+
+        using var withOtherBudgets = await client.GetAsync("/Budgets?year=2026&month=12");
+        Assert.Equal(HttpStatusCode.OK, withOtherBudgets.StatusCode);
+        var withOtherHtml = WebUtility.HtmlDecode(await withOtherBudgets.Content.ReadAsStringAsync());
+        Assert.Contains("Other", withOtherHtml);
+        Assert.Contains("Chưa đặt hạn mức", withOtherHtml);
+
+        // Deleting the huge Travel expense cleanly recalculates Travel back to 1 ₫ and clears Travel alert
+        Assert.Equal(HttpStatusCode.Redirect, (await DeleteTransactionAsync(client, travel1Id)).StatusCode);
+        var afterDeleteHtml = WebUtility.HtmlDecode(await client.GetStringAsync("/Budgets?year=2026&month=12"));
+        Assert.Contains("Đã chi <strong>1 ₫</strong>", afterDeleteHtml);
+        Assert.DoesNotContain("Cảnh báo vượt hạn mức", afterDeleteHtml);
+        Assert.DoesNotContain("Cảnh báo ngân sách", afterDeleteHtml);
+    }
+
+    [Fact]
     public async Task Alerts_CreateEditAndDeleteExpense_UpdatesAlertsAndIsolatesMonthsAndUsers()
     {
         using var u1 = CreateClient();
