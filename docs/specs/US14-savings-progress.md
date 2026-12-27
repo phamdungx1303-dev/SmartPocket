@@ -26,12 +26,18 @@ Dữ liệu và ràng buộc: [ERD](../data/erd.md), [data dictionary](../data/d
 ## UI
 Thanh tối đa 100%, text % thật kể cả vượt; cập nhật sau góp. Áp dụng [Design System](../ux/design-system.md), kiểm tra desktop và mobile 375px nếu có UI.
 
-## Case kiểm thử (chưa chạy)
+## Case kiểm thử local
 ### TC-US14-01 — Unit/UAT (AC01–03)
 - Given: Goal 1tr, tổng góp 0/500k/1tr/1.2tr.
 - When: Mở progress từng trường hợp.
 - Then: 0/50/100/120%; thanh tối đa100%; trạng thái hoàn thành từ100%.
-- Kết quả: Not Run.
+- Kết quả: Đạt trên Chrome 375px và 1280px. Sau mỗi lần góp và F5, tỷ lệ đúng 0/50/100/120%, thanh hiển thị 0/50/100/100%, còn thiếu lần lượt 1.000.000/500.000/0/0 ₫. Mục tiêu thứ hai giữ nguyên 0%. Khi số dư đã hết, yêu cầu góp thêm bị từ chối và tiến độ vẫn là 120%.
+
+### Hồi quy và minh chứng
+
+- 219/219 test đạt, gồm 9 ca `SavingsGoalProgressTests`. Kiểm tra mục tiêu không dương, số tiền lẻ, làm tròn sát 100%, tổng góp vượt `decimal.MaxValue`, hai tài khoản và cập nhật sau POST góp tiền.
+- Restore, build Release (0 cảnh báo, 0 lỗi), publish và smoke đạt. `/health` trả 200, khách vào `/SavingsGoals` nhận 302. Dùng SQLite riêng với 7 migration đến `AddSavingsDeposits`. US14 chỉ tính giá trị hiển thị từ dữ liệu hiện có.
+- Chrome không gặp lỗi console, HTTP 4xx/5xx hoặc tràn ngang trong luồng demo. TRX `US14-regression.trx` và 12 ảnh `US14-*.png` lưu local tại `tests/SmartPocket.Tests/TestResults/`.
 
 ## Ngoài phạm vi
 Không tự sửa lịch sử giao dịch hoặc số dư.
