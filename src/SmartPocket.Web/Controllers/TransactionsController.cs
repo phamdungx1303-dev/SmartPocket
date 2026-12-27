@@ -14,6 +14,7 @@ public sealed class TransactionsController(
     SignInManager<ApplicationUser> signIn,
     ICategoryService categories,
     ITransactionService transactions,
+    ITransactionCsvExportService csvExport,
     IBudgetService budgets) : Controller
 {
     [HttpGet]
@@ -38,6 +39,34 @@ public sealed class TransactionsController(
         }
 
         return View(model);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ExportCsv(int? year, int? month, CancellationToken cancellationToken)
+    {
+        var userId = users.GetUserId(User);
+        if (userId is null)
+        {
+            await signIn.SignOutAsync();
+            return Challenge();
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return BadRequest("Tháng hoặc năm không hợp lệ.");
+        }
+
+        var today = DateTime.Today;
+        var selectedYear = year ?? today.Year;
+        var selectedMonth = month ?? today.Month;
+        if (selectedYear is < 1 or > 9999 || selectedMonth is < 1 or > 12)
+        {
+            return BadRequest("Tháng hoặc năm không hợp lệ.");
+        }
+
+        var bytes = await csvExport.ExportMonthlyCsvAsync(userId, selectedYear, selectedMonth, cancellationToken);
+        var fileName = $"smartpocket-giao-dich-{selectedYear:D4}-{selectedMonth:D2}.csv";
+        return File(bytes, "text/csv; charset=utf-8", fileName);
     }
 
     [HttpGet]
