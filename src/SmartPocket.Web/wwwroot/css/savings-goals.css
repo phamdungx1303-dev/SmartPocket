@@ -94,6 +94,34 @@
 .goal-list ul { list-style: none; padding: 0; margin: 0; }
 .goal-list li + li { border-top: 1px solid var(--border); padding-top: 20px; margin-top: 20px; }
 .goal-list h3 { margin: 0 0 12px; color: var(--green); font-size: 1.15rem; }
+.goal-progress { margin-bottom: 16px; font-variant-numeric: tabular-nums; }
+.goal-progress-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    color: var(--green);
+    font-size: .94rem;
+    font-weight: 600;
+}
+
+.goal-progress progress {
+    display: block;
+    width: 100%;
+    height: 10px;
+    margin-top: 6px;
+    border: 0;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #e0ece5;
+    accent-color: var(--green);
+}
+
+.goal-progress progress::-webkit-progress-bar { background: #e0ece5; }
+.goal-progress progress::-webkit-progress-value { background: var(--green); }
+.goal-progress progress::-moz-progress-bar { background: var(--green); }
+
 .goal-list dl { margin: 0; font-variant-numeric: tabular-nums; }
 
 .goal-list dl div {
