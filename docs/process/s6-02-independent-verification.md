@@ -27,7 +27,7 @@ dotnet test SmartPocket.slnx --configuration Release --no-build --no-restore --l
 | Liveness | `GET /health` | HTTP `200` (`{"application":"SmartPocket","status":"ok"}`). |
 | Chặn chưa đăng nhập | `/Categories`, `/Transactions/History`, `/Transactions/CreateExpense`, `/Transactions/CreateIncome`, `/Transactions/ExportCsv`, `/Budgets`, `/Dashboard/Expenses`, `/CashFlow`, `/SavingsGoals`, `/Account/Profile` | **10/10** trả HTTP `302` chuyển hướng về `/Account/Login`. |
 | Bảo vệ CSRF | `POST` thiếu `__RequestVerificationToken` vào `/Categories/Create`, `/Transactions/CreateExpense`, `/Budgets/Save`, `/SavingsGoals/Create`, `/SavingsGoals/Deposit` | **5/5** trả HTTP `400 BadRequest`. |
-| Cách ly IDOR hai tài khoản | Tài khoản B truy cập dữ liệu của tài khoản A (`/Transactions/Edit/1`, `/Delete/1`, `/Expense/2`, `/Income/1`) | **4/4** trả HTTP `404 NotFound`. |
+| Cách ly IDOR hai tài khoản | Tài khoản B truy cập dữ liệu của tài khoản A (`/Transactions/Edit/1`, `/Transactions/Delete/1`, `/Transactions/Expense/2`, `/Transactions/Income/1`) | **4/4** trả HTTP `404 NotFound`. |
 | Góp tiền chéo owner | Tài khoản B `POST /SavingsGoals/Deposit` với `SavingsGoalId` của A | Từ chối: `Không tìm thấy mục tiêu tiết kiệm hợp lệ.`, không ghi DB. |
 | Xuất CSV bảo mật | Tài khoản A tải CSV tháng hiện tại; Tài khoản B tải kèm `&userId=<userA>` | Cả hai trả `200`, `text/csv; charset=utf-8`, `Cache-Control: no-store,no-cache`, **UTF-8 BOM** (`EF BB BF`); CSV của A có đủ 3 giao dịch (`183` bytes), CSV của B chỉ có header (`55` bytes, `0` rò rỉ dữ liệu A). |
 | Rò rỉ dữ liệu / secrets | Kiểm tra HTML `/SavingsGoals`, `/Budgets`, `/CashFlow` của B | Không chứa dữ liệu nghiệp vụ của A; không xuất hiện `PasswordHash`. |
@@ -73,6 +73,6 @@ Thực hiện theo hành động đề xuất Retro tại `SCR-12` của [báo c
   - Dung lượng zip kiểm chứng: **`19.729.275` bytes** (`~18,82 MB`).
   - SHA-256 gói kiểm chứng: `7188D3F8F10140AFCB4157F883C1A83EF468226AD5BFDE382FC34CA44AE838D9`.
 - **Dự thảo Release Notes:** [R1.1-release-notes.md](R1.1-release-notes.md).
-- **Chưa thực hiện trong task này (đúng quy định):** Chưa deploy production, chưa mở PR `develop → main` và chưa tạo release tag `v1.1.0` do chờ PO nghiệm thu, review chéo PR `#56` và quyết định `D-S2-05`.
+- **Chưa thực hiện trong task này (đúng quy định):** Chưa deploy production, chưa mở PR `develop → main` và chưa tạo release tag `v1.1.0` do chờ PO nghiệm thu, review chéo PR `#59` (Issue `#56`) và quyết định `D-S2-05`.
 
 *Lưu ý minh bạch theo Team Agreement: có sử dụng AI hỗ trợ chạy kiểm thử, kiểm chứng bảo mật, đối chiếu restore SQLite và soạn báo cáo. Quyết định nghiệm thu, tạo PR `develop → main` và phát hành R1.1 thuộc PO và nhóm.*
