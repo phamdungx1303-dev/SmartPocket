@@ -14,6 +14,7 @@ builder.Services.AddSmartPocketDatabase(builder.Configuration);
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<ITransactionService, TransactionService>();
 builder.Services.AddScoped<IBudgetService, BudgetService>();
+builder.Services.AddScoped<SavingsGoalService>();
 builder.Services.AddScoped<ICashFlowReportService, CashFlowReportService>();
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>();
