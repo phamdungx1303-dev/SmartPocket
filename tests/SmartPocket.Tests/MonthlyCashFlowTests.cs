@@ -275,6 +275,39 @@ public class MonthlyCashFlowTests : AuthenticatedWebTests
         Assert.Contains("Chưa có giao dịch thu hoặc chi trong khoảng tháng đã chọn.", html3);
     }
 
+    [Fact]
+    public async Task CashFlow_SmallFractionalAmounts_PreservesExactDataAttributesAndLabels()
+    {
+        using var client = CreateClient();
+        var userId = await RegisterAndSignInAsync(client, "student_small_frac");
+        var salary = await AddCategoryAsync(client, userId, "Salary", TransactionType.Income);
+        var food = await AddCategoryAsync(client, userId, "Food", TransactionType.Expense);
+
+        await using (var context = _database.CreateContext())
+        {
+            context.Transactions.AddRange(
+                Entry(salary, new DateOnly(2026, 1, 10), 0.02m),
+                Entry(food, new DateOnly(2026, 1, 12), 0.01m),
+                Entry(salary, new DateOnly(2026, 2, 10), 0.002m),
+                Entry(food, new DateOnly(2026, 2, 12), 0.001m));
+            await context.SaveChangesAsync();
+        }
+
+        var janHtml = WebUtility.HtmlDecode(await client.GetStringAsync("/CashFlow?fromMonth=2026-01&toMonth=2026-01"));
+        Assert.Contains("data-income-value=\"0.02\"", janHtml);
+        Assert.Contains("data-expense-value=\"0.01\"", janHtml);
+        Assert.Contains("data-income-label=\"0,02 ₫\"", janHtml);
+        Assert.Contains("data-expense-label=\"0,01 ₫\"", janHtml);
+        Assert.Contains("+0,01 ₫", janHtml);
+
+        var febHtml = WebUtility.HtmlDecode(await client.GetStringAsync("/CashFlow?fromMonth=2026-02&toMonth=2026-02"));
+        Assert.Contains("data-income-value=\"0.002\"", febHtml);
+        Assert.Contains("data-expense-value=\"0.001\"", febHtml);
+        Assert.Contains("data-income-label=\"0,002 ₫\"", febHtml);
+        Assert.Contains("data-expense-label=\"0,001 ₫\"", febHtml);
+        Assert.Contains("+0,001 ₫", febHtml);
+    }
+
     private async Task<Category> AddCategoryAsync(HttpClient client, string userId, string name, TransactionType type)
     {
         using var response = await PostCreateCategoryAsync(client, name, type.ToString(), "bi-cup-hot", "#0B6B55");

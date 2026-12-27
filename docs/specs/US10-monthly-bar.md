@@ -39,13 +39,16 @@ Ngày 27/12/2026 trên nhánh `feature/US10-monthly-income-expense-chart` (từ 
 - **Vòng kiểm tra 1 — Build, Test & Audit:**
   - `dotnet restore SmartPocket.slnx` → đạt.
   - `dotnet build SmartPocket.slnx --configuration Release --no-restore` → `0 Warning(s)`, `0 Error(s)`.
-  - `dotnet test SmartPocket.slnx --configuration Release --no-build --no-restore --logger "trx;LogFileName=US10-local.trx"` → **157/157 passed** (`0 failed`, `0 skipped`, `1 m 29 s`), gồm **15 test cases** mới trong `tests/SmartPocket.Tests/MonthlyCashFlowTests.cs`.
+  - `dotnet test SmartPocket.slnx --configuration Release --no-build --no-restore --logger "trx;LogFileName=US10-local.trx"` → **158/158 passed** (`0 failed`, `0 skipped`, `20 s`), gồm **16 test cases** mới trong `tests/SmartPocket.Tests/MonthlyCashFlowTests.cs`.
   - Audit mã nguồn: không có phép `Sum`/`SumAsync` kiểu `decimal` trong `CashFlowReportService.cs`; không đụng các file của PR #43 (`DashboardController.cs`, `TransactionService.cs`, `History.cshtml`, `history.css`, `docs/specs/README.md`).
 - **Vòng kiểm tra 2 — Publish Release & Chrome thật (`1280×800` và `375×812`):**
   - `dotnet publish -c Release --no-build` và áp dụng đủ 5 migration lên SQLite riêng ngoài thư mục publish.
   - Tài nguyên tĩnh (`site.css`, `cashflow-chart.css`, `chart.umd.min.js`, `cashflow-chart.js`, `bootstrap-grid.min.css`) đều trả HTTP `200`, đúng `Content-Type`, có nội dung đầy đủ (brotli).
   - Kiểm tra dữ liệu `TC-US10-01` (`01/2026`: thu `500.000`, chi `200.000`; `02/2026`: rỗng → `0 ₫`; `03/2026`: thu `100.000`, chi `50.000`) → KPI hiển thị `600.000 ₫` / `250.000 ₫` / `+350.000 ₫`; biểu đồ cột Chart.js vẽ đúng cột xanh/đỏ, trục Y `0 ₫`–`500.000 ₫`, đúng sau F5.
   - Kiểm tra `1280×800` và `375×812`: **0 console errors**, **0 HTTP 4xx/5xx**, không tràn ngang, không cắt chữ; bảng chuyển dạng thẻ dọc gọn ở `375px`.
+  - Kiểm tra nhãn trục Y động theo bước chia (`cashflow-chart.js`) trên Chrome `1280×800` và `375×812`:
+    - `0,02 ₫` / `0,01 ₫` (`01/2026`): đủ 11 nhãn phân biệt `0 ₫`, `0,002 ₫`, `0,004 ₫`, ..., `0,02 ₫` (0 trùng, 0 lỗi console, không tràn ngang).
+    - `0,002 ₫` / `0,001 ₫` (`02/2026`): đủ 11 nhãn phân biệt `0 ₫`, `0,0002 ₫`, `0,0004 ₫`, ..., `0,002 ₫` (0 trùng, 0 lỗi console, không tràn ngang).
   - Kiểm tra empty state (`05/2026`–`06/2026`) và khoảng tháng đảo ngược (`03/2026`–`01/2026`) đều hiển thị đúng.
 
 ### TC-US10-01 — Integration/UAT (AC01–03)
