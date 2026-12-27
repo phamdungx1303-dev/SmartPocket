@@ -9,6 +9,42 @@
     letter-spacing: -.035em;
 }
 
+.available-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    margin: 16px 0 24px;
+    padding: clamp(16px, 2.5vw, 22px) clamp(18px, 3vw, 28px);
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+}
+
+.available-summary h2 {
+    font-size: 1rem;
+    margin: 0 0 4px;
+    color: #35504a;
+}
+
+.available-caption {
+    margin: 0;
+    font-size: .875rem;
+    color: #49625c;
+}
+
+.available-amount {
+    font-size: clamp(1.35rem, 2.6vw, 1.8rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--green);
+}
+
+.available-amount--negative {
+    color: #b42337;
+}
+
 .goals-grid {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -25,9 +61,11 @@
 }
 
 .savings-goals h2 { font-size: 1.25rem; margin: 0 0 16px; }
+.available-summary h2 { font-size: 1rem; margin: 0 0 4px; }
 .goal-form label { display: block; font-weight: 600; margin: 16px 0 6px; }
 
-.goal-form input {
+.goal-form input,
+.deposit-form input[type="text"] {
     width: 100%;
     min-width: 0;
     padding: 10px 12px;
@@ -48,8 +86,10 @@
 }
 
 .goal-form .status-link:hover { background: #085442; }
-.goal-form .field-validation-error { display: block; margin-top: 4px; color: #b42337; }
-.goal-form .input-validation-error { border-color: #b42337; }
+.goal-form .field-validation-error,
+.deposit-form .field-validation-error { display: block; margin-top: 4px; color: #b42337; font-size: .9rem; }
+.goal-form .input-validation-error,
+.deposit-form .input-validation-error { border-color: #b42337; }
 .goal-list p { color: #49625c; margin: 0; }
 .goal-list ul { list-style: none; padding: 0; margin: 0; }
 .goal-list li + li { border-top: 1px solid var(--border); padding-top: 20px; margin-top: 20px; }
@@ -66,13 +106,73 @@
 .goal-list dt { color: #49625c; }
 .goal-list dd { margin: 0; text-align: right; font-weight: 600; }
 
-.goal-success {
+.deposit-form {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--border);
+}
+
+.deposit-form label {
+    display: block;
+    font-size: .9rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: #35504a;
+}
+
+.deposit-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: stretch;
+}
+
+.deposit-submit {
+    padding: 10px 18px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--green);
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.deposit-submit:hover {
+    background: #085442;
+}
+
+.goal-success,
+.goal-notice,
+.goal-error {
     padding: 12px 16px;
+    border-radius: 8px;
+    margin: 0 0 18px;
+}
+
+.goal-success {
     color: #08734d;
     background: #e6f4ee;
-    border-radius: 8px;
+}
+
+.goal-notice {
+    color: #7a4f01;
+    background: #fff4db;
+    border: 1px solid #f2d28b;
+}
+
+.goal-error {
+    color: #9b1c2c;
+    background: #fdecef;
+    border: 1px solid #f3bfc7;
 }
 
 @media (max-width: 760px) {
     .goals-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+
+@media (max-width: 520px) {
+    .deposit-row { grid-template-columns: minmax(0, 1fr); }
+    .deposit-submit { width: 100%; }
 }
