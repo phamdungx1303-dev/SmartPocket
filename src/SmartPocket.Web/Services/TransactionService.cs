@@ -36,6 +36,10 @@ public sealed record MonthlyTotalsDto(
     decimal TotalIncome,
     decimal TotalExpense);
 
+public sealed record CategoryExpense(string Name, ExactDecimal Amount);
+
+public sealed record MonthlyExpenses(ExactDecimal Total, IReadOnlyList<CategoryExpense> Categories);
+
 public interface ITransactionService
 {
     Task<TransactionCreateResult> CreateAsync(
@@ -60,6 +64,12 @@ public interface ITransactionService
         DateOnly? fromDate,
         DateOnly? toDate,
         int? categoryId,
+        CancellationToken cancellationToken = default);
+
+    Task<MonthlyExpenses> GetMonthlyExpensesAsync(
+        string userId,
+        int year,
+        int month,
         CancellationToken cancellationToken = default);
 
     Task<MonthlyTotalsDto> GetMonthlyTotalsAsync(
@@ -186,6 +196,28 @@ public sealed class TransactionService(
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<MonthlyExpenses> GetMonthlyExpensesAsync(
+        string userId, int year, int month, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+            return new MonthlyExpenses(ExactDecimal.Zero, []);
+
+        var expenses = await GetMonthTransactions(userId, year, month)
+            .Where(t => t.Type == TransactionType.Expense)
+            .Select(t => new { t.CategoryId, t.Category.Name, t.Amount })
+            .ToListAsync(cancellationToken);
+
+        // SQLite decimal sums can overflow even when every individual amount is valid.
+        var categories = expenses
+            .GroupBy(t => new { t.CategoryId, t.Name })
+            .Select(group => new CategoryExpense(group.Key.Name, ExactDecimal.Sum(group.Select(t => t.Amount))))
+            .OrderByDescending(category => category.Amount)
+            .ThenBy(category => category.Name)
+            .ToList();
+
+        return new MonthlyExpenses(ExactDecimal.Sum(expenses.Select(t => t.Amount)), categories);
+    }
+
     public async Task<MonthlyTotalsDto> GetMonthlyTotalsAsync(
         string userId,
         int year,
@@ -197,15 +229,7 @@ public sealed class TransactionService(
             return new MonthlyTotalsDto(year, month, 0m, 0m);
         }
 
-        var monthStart = new DateOnly(year, month, 1);
-        var monthEnd = new DateOnly(year, month, DateTime.DaysInMonth(year, month));
-
-        var monthTransactions = database.Transactions
-            .AsNoTracking()
-            .Where(t =>
-                t.UserId == userId &&
-                t.OccurredOn >= monthStart &&
-                t.OccurredOn <= monthEnd);
+        var monthTransactions = GetMonthTransactions(userId, year, month);
 
         var totalIncome = await monthTransactions
             .Where(t => t.Type == TransactionType.Income)
@@ -216,5 +240,13 @@ public sealed class TransactionService(
             .SumAsync(t => t.Amount, cancellationToken);
 
         return new MonthlyTotalsDto(year, month, totalIncome, totalExpense);
+    }
+
+    private IQueryable<Transaction> GetMonthTransactions(string userId, int year, int month)
+    {
+        var start = new DateOnly(year, month, 1);
+        var end = new DateOnly(year, month, DateTime.DaysInMonth(year, month));
+        return database.Transactions.AsNoTracking()
+            .Where(t => t.UserId == userId && t.OccurredOn >= start && t.OccurredOn <= end);
     }
 }

@@ -5,6 +5,17 @@
     overflow-wrap: anywhere;
 }
 .history h1 { font-size: clamp(1.75rem, 3vw, 2.2rem); letter-spacing: -.035em; }
+.history-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin-bottom: 22px;
+}
+.history-heading h1 { margin: 0; }
+.history-heading a { padding-block: 8px; }
+.history-heading a:hover { text-decoration: underline; }
 .history-filters, .history-list, .history-empty {
     background: white;
     border: 1px solid #ccdad5;
